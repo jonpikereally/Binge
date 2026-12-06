@@ -1,0 +1,143 @@
+//
+//  SettingsView.swift
+//  Binge
+//
+//  Binge → Settings… (⌘,). Milestone 2 has the Library tab: the folders
+//  Binge scans. Playback settings (watched threshold, autoplay) come with
+//  milestones 3 and 5.
+//
+
+import SwiftData
+import SwiftUI
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            LibrarySettingsView()
+                .tabItem { Label("Library", systemImage: "folder") }
+        }
+        .frame(width: 600, height: 400)
+    }
+}
+
+private struct LibrarySettingsView: View {
+    @Environment(Library.self) private var library
+    @Environment(\.openWindow) private var openWindow
+    @Query(sort: \LibraryFolder.addedAt) private var folders: [LibraryFolder]
+    @State private var selection: PersistentIdentifier?
+    @State private var removing: LibraryFolder?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Binge looks for TV shows in these folders when it opens, when a NAS share connects, and when you click Rescan.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            List(selection: $selection) {
+                ForEach(folders) { folder in
+                    FolderSettingsRow(folder: folder)
+                }
+            }
+            .overlay {
+                if folders.isEmpty {
+                    Text("No library folders yet. Click Add Folder… to choose one.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            HStack {
+                Button("Add Folder…") {
+                    guard let url = FolderOpenPanel.chooseFolder() else { return }
+                    Task {
+                        // Errors show in the main window, so bring it forward if there's one.
+                        if !(await library.addFolder(url)) { openWindow(id: WindowID.main) }
+                    }
+                }
+                Button("Remove…") {
+                    removing = folders.first { $0.persistentModelID == selection }
+                }
+                .disabled(selection == nil)
+                Spacer()
+                if library.isScanning {
+                    ProgressView().controlSize(.small)
+                    Text("Scanning…").foregroundStyle(.secondary)
+                }
+                Button("Rescan Now") { Task { await library.rescan() } }
+                    .disabled(library.isScanning || folders.isEmpty)
+            }
+        }
+        .padding(20)
+        .confirmationDialog(
+            "Remove “\(removing?.name ?? "")” from your library?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            presenting: removing
+        ) { folder in
+            Button("Remove Folder", role: .destructive) {
+                library.removeFolder(folder)
+                selection = nil
+            }
+        } message: { _ in
+            Text("Its shows disappear from Binge. The files themselves aren't touched, and if you add the folder again later its shows come back as they were.")
+        }
+    }
+}
+
+private struct FolderSettingsRow: View {
+    @Environment(Library.self) private var library
+    let folder: LibraryFolder
+
+    var body: some View {
+        let status = library.status(of: folder.path)
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: folder.remountURL != nil ? "externaldrive.connected.to.line.below" : "folder")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(folder.name).font(.headline)
+                Text(folder.path)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                statusLine(status)
+                    .font(.caption)
+            }
+            Spacer()
+            if case .offline = status, folder.remountURL != nil {
+                Button("Connect") { library.connect(folder) }
+                    .help("Ask Finder to mount the NAS share this folder is on.")
+            }
+        }
+        .padding(.vertical, 3)
+    }
+
+    @ViewBuilder
+    private func statusLine(_ status: FolderStatus) -> some View {
+        switch status {
+        case .notScanned:
+            Text("Not scanned yet").foregroundStyle(.secondary)
+        case .scanning:
+            Text("Scanning…").foregroundStyle(.secondary)
+        case .online(let count, let unreadable):
+            let scanned = folder.lastScanAt.map { " · scanned \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
+            if unreadable > 0 {
+                problem("\(count) videos · \(unreadable) couldn't be read", code: .filesUnreadable)
+            } else {
+                Text("\(count) \(count == 1 ? "video" : "videos")\(scanned)").foregroundStyle(.secondary)
+            }
+        case .offline(let looksEmpty):
+            problem(looksEmpty ? "Empty, treated as not connected" : "Not connected", code: .folderOffline)
+        case .notReadable:
+            problem("Binge isn't allowed to read it", code: .folderNotReadable)
+        case .failed:
+            problem("Couldn't scan it", code: .scanFailed)
+        }
+    }
+
+    private func problem(_ text: String, code: ErrorCode) -> some View {
+        Label("\(text) · \(code.rawValue)", systemImage: "exclamationmark.triangle.fill")
+            .foregroundStyle(.orange)
+            .help(ErrorHelp.tooltip(for: code))
+    }
+}

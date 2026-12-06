@@ -1,0 +1,191 @@
+//
+//  LibraryModels.swift
+//  Binge
+//
+//  What Binge stores about your library (SwiftData). Three kinds of record:
+//
+//    LibraryFolder  a folder you added, on the Mac or a NAS share
+//    Show           one TV show, found from folder and file names
+//    Episode        one video file. Files Binge couldn't place (no season or
+//                   episode number) are Episodes with no show: the Unsorted bucket.
+//
+//  An Episode is never deleted when its file disappears. It's marked missing
+//  and hidden, so watch progress (milestone 3) survives a NAS being off, a
+//  folder being removed and re-added, or a file being renamed or moved: the
+//  scan recognises the file again by its fingerprint (see FileFingerprint).
+//
+//  Adding a property with a default value later is fine: SwiftData migrates
+//  the store automatically.
+//
+
+import Foundation
+import SwiftData
+
+@Model
+final class LibraryFolder {
+    /// Absolute path without a trailing slash, e.g. /Volumes/TV.
+    @Attribute(.unique) var path: String
+    var addedAt: Date
+    /// The smb:// address of the NAS share holding the folder, remembered
+    /// while it's mounted so Binge can offer to reconnect it later.
+    var remountURL: String?
+    /// When the folder was last scanned successfully.
+    var lastScanAt: Date?
+
+    init(path: String, addedAt: Date = .now) {
+        self.path = path
+        self.addedAt = addedAt
+    }
+
+    /// The folder's own name, e.g. "TV".
+    var name: String { (path as NSString).lastPathComponent }
+}
+
+@Model
+final class Show {
+    /// How shows are matched up: the title in lower case without punctuation,
+    /// plus the year when there is one ("doctor who|2005"). See ShowName.key.
+    @Attribute(.unique) var key: String
+    var title: String
+    var year: Int?
+    var addedAt: Date
+
+    @Relationship(deleteRule: .nullify, inverse: \Episode.show)
+    var episodes: [Episode] = []
+
+    init(key: String, title: String, year: Int?, addedAt: Date = .now) {
+        self.key = key
+        self.title = title
+        self.year = year
+        self.addedAt = addedAt
+    }
+
+    /// "Doctor Who (2005)", or just the title when there's no year.
+    var displayTitle: String {
+        if let year { return "\(title) (\(year))" }
+        return title
+    }
+
+    /// For sorting: ignores a leading "The", "A" or "An".
+    var sortTitle: String {
+        for article in ["The ", "A ", "An "] where title.hasPrefix(article) && title.count > article.count {
+            return String(title.dropFirst(article.count))
+        }
+        return title
+    }
+
+    /// Episodes whose files were there at the last scan, in season and episode order.
+    var presentEpisodes: [Episode] {
+        episodes.filter { !$0.isMissing && $0.season != nil }.sorted(by: Episode.airOrder)
+    }
+}
+
+@Model
+final class Episode {
+    /// Where the file is now. Changes when the file is renamed or moved.
+    @Attribute(.unique) var path: String
+    /// The library folder it was found in (that folder's path).
+    var folderPath: String
+    var fileSize: Int64
+    var modifiedAt: Date
+    /// Identifies the file's contents so a renamed or moved file is
+    /// recognised. Nil if the file couldn't be read. See FileFingerprint.
+    var fingerprint: String?
+    /// True when the last scan of its folder didn't find the file, or its
+    /// folder was removed from the library. Missing episodes are hidden.
+    var isMissing: Bool = false
+    var addedAt: Date
+
+    /// Nil for Unsorted files.
+    var show: Show?
+    /// Nil for Unsorted files. 0 is Specials.
+    var season: Int?
+    var number: Int?
+    /// The last episode of a double episode (S01E01E02 → 2), otherwise nil.
+    var lastNumber: Int?
+    /// Episode title from the file name, e.g. "Diversity Day", if it had one.
+    var title: String?
+
+    /// True once you've set the show, season and episode by hand
+    /// ("Fix…" in Unsorted, or Edit Episode Info). Scans then leave them alone.
+    var isManual: Bool = false
+
+    init(path: String, folderPath: String, fileSize: Int64, modifiedAt: Date,
+         fingerprint: String?, addedAt: Date = .now) {
+        self.path = path
+        self.folderPath = folderPath
+        self.fileSize = fileSize
+        self.modifiedAt = modifiedAt
+        self.fingerprint = fingerprint
+        self.addedAt = addedAt
+    }
+
+    var url: URL { URL(fileURLWithPath: path) }
+    var fileName: String { (path as NSString).lastPathComponent }
+
+    /// "E3", or "E1–2" for a double episode.
+    var numberLabel: String {
+        guard let number else { return "" }
+        if let lastNumber { return "E\(number)–\(lastNumber)" }
+        return "E\(number)"
+    }
+
+    /// "S2E3", or "Special 4" for season 0.
+    var seasonEpisodeLabel: String {
+        guard let season else { return "" }
+        if season == 0 { return "Special \(number.map(String.init) ?? "")" }
+        return "S\(season)\(numberLabel)"
+    }
+
+    /// What the player shows: "The Office · S2E3 · Diversity Day".
+    var playerTitle: String {
+        guard let show else { return (fileName as NSString).deletingPathExtension }
+        return [show.title, seasonEpisodeLabel, title].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Sort order within a show: by season, then episode, then file name.
+    static func airOrder(_ a: Episode, _ b: Episode) -> Bool {
+        if a.season != b.season { return (a.season ?? .max) < (b.season ?? .max) }
+        if a.number != b.number { return (a.number ?? .max) < (b.number ?? .max) }
+        return a.fileName.localizedStandardCompare(b.fileName) == .orderedAscending
+    }
+}
+
+/// Opens the store that holds the library.
+@MainActor
+enum LibraryDatabase {
+    static let schema = Schema([LibraryFolder.self, Show.self, Episode.self])
+
+    /// ~/Library/Application Support/Binge/Library.store, unless Binge was
+    /// started with `--args -LibraryStorePath /some/file.store` to try things
+    /// out on a separate library without touching the real one.
+    static var storeURL: URL {
+        if let override = UserDefaults.standard.string(forKey: "LibraryStorePath"), !override.isEmpty {
+            return URL(fileURLWithPath: override)
+        }
+        return URL.applicationSupportDirectory.appending(path: "Binge/Library.store")
+    }
+
+    /// The app's store. While unit tests run, a throwaway in-memory one, so
+    /// tests never touch (or scan) your real library. If the real store won't
+    /// open, reports BG-901 and carries on with an in-memory one.
+    static func makeContainer(errors: ErrorCenter) -> ModelContainer {
+        if AppInfo.isRunningTests { return inMemory() }
+        do {
+            try FileManager.default.createDirectory(
+                at: storeURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let config = ModelConfiguration(schema: schema, url: storeURL)
+            return try ModelContainer(for: schema, configurations: config)
+        } catch {
+            errors.report(.databaseOpenFailed, detail: "\(storeURL.path): \(error)")
+            return inMemory()
+        }
+    }
+
+    static func inMemory() -> ModelContainer {
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        // An in-memory store can't fail to open short of a broken schema, which
+        // the unit tests would catch first.
+        return try! ModelContainer(for: schema, configurations: config)
+    }
+}

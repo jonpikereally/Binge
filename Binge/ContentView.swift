@@ -2,9 +2,9 @@
 //  ContentView.swift
 //  Binge
 //
-//  The main window. Milestone 1: an empty "open a video" screen, or the
-//  player once a file is open. (The library and home screen replace the
-//  empty screen in milestones 2 and 4.)
+//  The main window: the library browser, or the player while something is
+//  playing. Drop a video on the window (or open one with Binge) to play it;
+//  drop or open a folder to add it to the library.
 //
 
 import SwiftUI
@@ -12,6 +12,11 @@ import SwiftUI
 struct ContentView: View {
     @Environment(PlayerController.self) private var player
     @Environment(ErrorCenter.self) private var errors
+    @Environment(Library.self) private var library
+
+    /// Where you are in the library browser. Kept here, outside the browser,
+    /// so you come back to the same show after watching an episode.
+    @State private var libraryPath: [LibraryRoute] = []
 
     var body: some View {
         @Bindable var errors = errors
@@ -19,50 +24,45 @@ struct ContentView: View {
         Group {
             if player.hasMedia {
                 PlayerView()
+                    .navigationTitle(player.title)
             } else {
-                EmptyStateView()
+                LibraryView(path: $libraryPath)
             }
         }
-        .navigationTitle(player.hasMedia ? player.title : AppInfo.name)
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
-            player.open(url)
+            openOrAdd(url)
             return true
         }
         .onOpenURL { url in
-            // A file macOS handed to Binge, e.g. `open -a Binge episode.mkv`.
-            player.open(url)
+            // Something macOS handed to Binge: Open With, a drop on the Dock
+            // icon, or `open -a Binge episode.mkv`.
+            openOrAdd(url)
         }
         .sheet(item: $errors.current) { error in
             ErrorSheet(error: error)
+        }
+        .task {
+            await library.scanOnLaunch()
         }
         .onDisappear {
             // Closing the main window stops playback.
             player.close()
         }
     }
-}
 
-private struct EmptyStateView: View {
-    @Environment(PlayerController.self) private var player
-
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "play.tv")
-                .font(.system(size: 64, weight: .light))
-                .foregroundStyle(.secondary)
-            Text("Open a video to start watching")
-                .font(.title2)
-            Button("Open Video…") {
-                if let url = VideoOpenPanel.chooseVideo() {
-                    player.open(url)
-                }
-            }
-            .controlSize(.large)
-            .keyboardShortcut(.defaultAction)
-            Text("or drag a video file into this window")
-                .foregroundStyle(.secondary)
+    /// Plays a video, or adds a folder to the library.
+    private func openOrAdd(_ url: URL) {
+        if Self.isFolder(url) {
+            Task { await library.addFolder(url) }
+        } else {
+            player.open(url)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// A real folder (not an app or other package).
+    private static func isFolder(_ url: URL) -> Bool {
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        return values?.isDirectory == true && values?.isPackage != true
     }
 }

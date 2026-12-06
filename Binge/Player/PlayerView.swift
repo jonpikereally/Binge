@@ -58,6 +58,19 @@ struct PlayerView: View {
             hideTask?.cancel()
         }
         .onChange(of: player.status) { showControls() }
+        .toolbar {
+            // Same place as the library's own back button. Keeping a toolbar
+            // here also stops the window's title bar changing height when
+            // playback ends, which left a gap at the top of the library list.
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    player.close()
+                } label: {
+                    Label("Back to Library", systemImage: "chevron.backward")
+                }
+                .help("Stop and go back to the library")
+            }
+        }
     }
 
     private func toggleFullScreen() {

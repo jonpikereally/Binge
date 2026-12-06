@@ -35,6 +35,16 @@ enum AppInfo {
         "\(name) \(version) (build \(buildNumber), commit \(commit), built \(buildDate))"
     }
 
+    /// True when Binge was launched to host the unit tests. The app then uses
+    /// a throwaway library and never scans your real folders.
+    static let isRunningTests: Bool = {
+        let env = ProcessInfo.processInfo.environment
+        return env["XCTestConfigurationFilePath"] != nil
+            || env["XCTestBundlePath"] != nil
+            || env["XCTestSessionIdentifier"] != nil
+            || NSClassFromString("XCTestCase") != nil
+    }()
+
     /// The libVLC version inside VLCKit, e.g. "3.0.21 Vetinari".
     static var libVLCVersion: String {
         VLCLibrary.shared().version

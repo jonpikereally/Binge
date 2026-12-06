@@ -76,6 +76,7 @@ struct PlayerControlsView: View {
                         .frame(width: 24)
                 }
                 .help(player.isMuted ? "Unmute (M)" : "Mute (M)")
+                .accessibilityLabel(player.isMuted ? "Unmute" : "Mute")
 
                 Slider(
                     value: Binding(

@@ -43,8 +43,12 @@ final class PlayerController: NSObject {
 
     var hasMedia: Bool { currentURL != nil }
 
-    /// File name without extension, used as the window title for now.
-    var title: String { currentURL?.deletingPathExtension().lastPathComponent ?? "" }
+    /// What the window and controls show: the episode's name when it came
+    /// from the library, otherwise the file name without its extension.
+    var title: String {
+        displayTitle ?? currentURL?.deletingPathExtension().lastPathComponent ?? ""
+    }
+    private var displayTitle: String?
 
     /// True while playing or about to play; drives the play/pause button.
     var isPlayingOrStarting: Bool { status == .playing || status == .opening }
@@ -98,14 +102,17 @@ final class PlayerController: NSObject {
     // MARK: - Opening and closing
 
     /// Opens a video file and starts playing it from the beginning.
+    /// `title` replaces the file name in the window and controls, e.g.
+    /// "The Office · S2E3 · Diversity Day" for a library episode.
     /// Problems are reported to the ErrorCenter rather than thrown.
-    func open(_ url: URL) {
+    func open(_ url: URL, title: String? = nil) {
         if let problem = Self.problem(with: url) {
             errors.report(problem)
             return
         }
         mediaPlayer.stop()
         currentURL = url
+        displayTitle = title
         timeMs = 0
         lengthMs = 0
         pendingSeekMs = nil
@@ -122,6 +129,7 @@ final class PlayerController: NSObject {
         mediaPlayer.stop()
         mediaPlayer.media = nil
         currentURL = nil
+        displayTitle = nil
         status = .idle
         timeMs = 0
         lengthMs = 0

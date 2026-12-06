@@ -2,8 +2,8 @@
 //  BingeCommands.swift
 //  Binge
 //
-//  Menu bar items: About (with build info), File → Open Video…, and
-//  Help → Binge Error List.
+//  Menu bar items: About (with build info); File → Open Video…, Add Library
+//  Folder… and Rescan Library; Help → Binge Error List.
 //
 
 import SwiftUI
@@ -11,6 +11,7 @@ import SwiftUI
 struct BingeCommands: Commands {
     let player: PlayerController
     let errors: ErrorCenter
+    let library: Library
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -19,6 +20,12 @@ struct BingeCommands: Commands {
 
         CommandGroup(replacing: .newItem) {
             OpenVideoMenuItem(player: player)
+            AddFolderMenuItem(library: library)
+            Divider()
+            Button("Rescan Library") {
+                Task { await library.rescan() }
+            }
+            .keyboardShortcut("r")
         }
 
         CommandGroup(replacing: .help) {
@@ -40,6 +47,21 @@ private struct OpenVideoMenuItem: View {
             }
         }
         .keyboardShortcut("o")
+    }
+}
+
+/// File → Add Library Folder… (⇧⌘O)
+private struct AddFolderMenuItem: View {
+    let library: Library
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Add Library Folder…") {
+            openWindow(id: WindowID.main)
+            guard let url = FolderOpenPanel.chooseFolder() else { return }
+            Task { await library.addFolder(url) }
+        }
+        .keyboardShortcut("o", modifiers: [.command, .shift])
     }
 }
 

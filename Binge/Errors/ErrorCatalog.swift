@@ -54,12 +54,21 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
     case playbackStopped = "BG-104"
     case notAFile = "BG-105"
 
+    // MARK: 2xx Library
+    case folderOffline = "BG-201"
+    case folderNotReadable = "BG-202"
+    case folderOverlaps = "BG-203"
+    case scanFailed = "BG-204"
+    case filesUnreadable = "BG-205"
+
     // MARK: 8xx Setup scripts (printed in Terminal, never shown in the app)
     case vlckitDownloadFailed = "BG-801"
     case vlckitChecksumMismatch = "BG-802"
     case vlckitUnpackFailed = "BG-803"
 
     // MARK: 9xx General
+    case databaseOpenFailed = "BG-901"
+    case databaseSaveFailed = "BG-902"
     case unexpected = "BG-999"
 
     var id: String { rawValue }
@@ -77,9 +86,16 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
         case .cannotOpen: "VLC couldn't open this file"
         case .playbackStopped: "Playback stopped unexpectedly"
         case .notAFile: "That isn't a video file"
+        case .folderOffline: "Library folder not connected"
+        case .folderNotReadable: "Binge isn't allowed to read this library folder"
+        case .folderOverlaps: "That folder is already in your library"
+        case .scanFailed: "Couldn't finish scanning a library folder"
+        case .filesUnreadable: "Some files couldn't be read"
         case .vlckitDownloadFailed: "Couldn't download VLCKit"
         case .vlckitChecksumMismatch: "The VLCKit download didn't match"
         case .vlckitUnpackFailed: "Couldn't unpack VLCKit"
+        case .databaseOpenFailed: "Couldn't open Binge's library"
+        case .databaseSaveFailed: "Couldn't save library changes"
         case .unexpected: "Something unexpected went wrong"
         }
     }
@@ -96,13 +112,27 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
         case .playbackStopped:
             "The video started, but VLC hit an error partway through. Usually the NAS or drive disconnected, or the file is damaged from that point on."
         case .notAFile:
-            "You opened a folder, an app or a web link. Binge plays video files from your Mac or NAS."
+            "You opened something that isn't a single video file, such as an app or a web link. Binge plays video files from your Mac or NAS. (Opening or dropping a folder adds it to your library instead.)"
+        case .folderOffline:
+            "The folder isn't there right now: usually the NAS is off or its shared folder isn't mounted, or an external drive is unplugged. Shows from it stay in your library, marked unavailable, and their progress is kept. If the folder is there but suddenly empty, Binge treats it the same way rather than forget everything in it."
+        case .folderNotReadable:
+            "The folder is there, but macOS or the NAS won't let Binge look inside it."
+        case .folderOverlaps:
+            "The folder you picked is already a library folder, or is inside one, or contains one. Its shows would be scanned twice."
+        case .scanFailed:
+            "Something went wrong partway through scanning the folder, so some shows in it may be missing or out of date. Details shows the system's message."
+        case .filesUnreadable:
+            "Binge found these video files but couldn't read their first and last few kilobytes, which it uses to recognise a file after it's renamed or moved. They still play if they're readable later, but progress may not follow them if they're renamed."
         case .vlckitDownloadFailed:
             "scripts/fetch-vlckit.sh couldn't download the VLCKit playback engine from download.videolan.org."
         case .vlckitChecksumMismatch:
             "The downloaded VLCKit file's SHA-256 checksum isn't the one the script expects, so it may be corrupt or not VideoLAN's official file. The script threw it away."
         case .vlckitUnpackFailed:
             "The VLCKit download was fine, but unpacking it or copying VLCKit.xcframework into Packages/VLCKit failed."
+        case .databaseOpenFailed:
+            "The file where Binge keeps your library and watch progress (~/Library/Application Support/Binge/Library.store) couldn't be opened. Binge is running with a temporary library, so nothing you do now will be saved."
+        case .databaseSaveFailed:
+            "Binge couldn't write the latest library changes to disk. They'll be lost when Binge quits unless a later save works."
         case .unexpected:
             "Binge hit a situation its code didn't plan for. This is a bug, not something you did."
         }
@@ -121,12 +151,26 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Check your network or the drive, then open the file again. If it always stops at the same point, the file is damaged there."
         case .notAFile:
             "Choose a single video file (MKV, MP4, AVI and so on)."
+        case .folderOffline:
+            "Turn the NAS on, or plug the drive in, then click Connect (or use Finder → Go → Connect to Server…). Binge rescans by itself when the volume appears. If you emptied or deleted the folder on purpose, remove it in Settings → Library."
+        case .folderNotReadable:
+            "In System Settings → Privacy & Security → Files and Folders, allow Binge to use the drive or network volumes. For a NAS folder, check that your Synology user can read that shared folder, then click Rescan."
+        case .folderOverlaps:
+            "Nothing to fix: the shows are already in your library. To use a different folder, remove the existing one in Settings → Library first."
+        case .scanFailed:
+            "Check the drive or network connection and click Rescan. If it keeps happening, click Copy Error Details and look at the message."
+        case .filesUnreadable:
+            "Check your Synology user can read every file in the shared folder (files copied in by another user sometimes can't be read), then click Rescan."
         case .vlckitDownloadFailed:
             "Check your internet connection and run scripts/fetch-vlckit.sh again. If VideoLAN moved the file, the URL at the top of the script needs updating."
         case .vlckitChecksumMismatch:
             "Run the script again. If it keeps failing, VideoLAN may have replaced the file: check download.videolan.org/cocoapods/prod before changing the checksum in the script."
         case .vlckitUnpackFailed:
             "Make sure there's at least 1 GB free and the Binge folder isn't read-only, then run scripts/fetch-vlckit.sh again."
+        case .databaseOpenFailed:
+            "Quit and reopen Binge. If it happens again, check the disk isn't full. As a last resort, quit Binge and move the Binge folder in ~/Library/Application Support to the Desktop: Binge starts a fresh library, and the moved folder keeps the old data."
+        case .databaseSaveFailed:
+            "Check your Mac's disk isn't full, then rescan or try the change again."
         case .unexpected:
             "Click Copy Error Details and paste them into an AI assistant along with this Error List (Copy Whole List). Restarting Binge usually gets you going again."
         }
