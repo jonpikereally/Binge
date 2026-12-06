@@ -63,7 +63,8 @@ struct ErrorListView: View {
     private func scrollToHighlight(_ proxy: ScrollViewProxy) {
         guard let code = errors.highlightedCode else { return }
         search = ""
-        withAnimation { proxy.scrollTo(code, anchor: .top) }
+        // Centre it: anchoring to the top tucks the row under its section header.
+        withAnimation { proxy.scrollTo(code, anchor: .center) }
     }
 }
 

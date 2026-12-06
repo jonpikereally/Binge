@@ -75,7 +75,7 @@ struct PlayerControlsView: View {
                     Image(systemName: speakerSymbol)
                         .frame(width: 24)
                 }
-                .help("Mute (M)")
+                .help(player.isMuted ? "Unmute (M)" : "Mute (M)")
 
                 Slider(
                     value: Binding(

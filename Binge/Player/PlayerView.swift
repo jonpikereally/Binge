@@ -49,7 +49,7 @@ struct PlayerView: View {
             if case .active = phase { showControls() }
         }
         .onAppear {
-            keyMonitor = PlayerKeyboard.start(player: player)
+            keyMonitor = PlayerKeyboard.start(player: player, onHandled: showControls)
             showControls()
         }
         .onDisappear {

@@ -29,6 +29,10 @@ struct ContentView: View {
             player.open(url)
             return true
         }
+        .onOpenURL { url in
+            // A file macOS handed to Binge, e.g. `open -a Binge episode.mkv`.
+            player.open(url)
+        }
         .sheet(item: $errors.current) { error in
             ErrorSheet(error: error)
         }

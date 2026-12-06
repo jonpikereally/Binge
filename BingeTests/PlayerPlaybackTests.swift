@@ -26,7 +26,7 @@ struct PlayerPlaybackTests {
     /// Puts the player's video view in an off-screen window, as the app does
     /// on screen, so VLC has somewhere to draw.
     private func makePlayer() -> (PlayerController, ErrorCenter, NSWindow) {
-        let errors = ErrorCenter()
+        let errors = ErrorCenter(writesLog: false)
         let player = PlayerController(errors: errors)
         let window = NSWindow(
             contentRect: NSRect(x: -10_000, y: -10_000, width: 320, height: 180),

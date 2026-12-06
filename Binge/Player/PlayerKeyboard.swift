@@ -28,9 +28,13 @@ enum PlayerKeyboard {
     }
 
     /// Starts listening. Keep the returned token and pass it to `stop` later.
-    static func start(player: PlayerController) -> Any? {
+    /// `onHandled` runs after each shortcut, so the player can show its
+    /// controls and you can see what the key did.
+    static func start(player: PlayerController, onHandled: @escaping @MainActor () -> Void) -> Any? {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            handle(event, player: player) ? nil : event
+            guard handle(event, player: player) else { return event }
+            onHandled()
+            return nil
         }
     }
 

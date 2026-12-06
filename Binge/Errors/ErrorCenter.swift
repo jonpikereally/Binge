@@ -48,8 +48,15 @@ final class ErrorCenter {
     /// The code the Error List window should scroll to and highlight.
     var highlightedCode: ErrorCode?
 
+    /// Off in tests, so test runs don't fill the real log with deliberate errors.
+    @ObservationIgnored private let writesLog: Bool
+
+    init(writesLog: Bool = true) {
+        self.writesLog = writesLog
+    }
+
     func report(_ error: BingeError) {
-        ErrorLog.write(error)
+        if writesLog { ErrorLog.write(error) }
         current = error
     }
 
