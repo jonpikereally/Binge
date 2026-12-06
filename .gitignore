@@ -1,0 +1,17 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# VLCKit binary: ~200 MB, re-downloaded by scripts/fetch-vlckit.sh
+Packages/VLCKit/VLCKit.xcframework/
+Packages/VLCKit/.vlckit-version
+Packages/VLCKit/VLCKit-LICENSE.txt
+Packages/VLCKit/.swiftpm/
+Packages/VLCKit/.build/
+
+# macOS, Dropbox, Claude Code
+.DS_Store
+*conflicted copy*
+.claude/settings.local.json

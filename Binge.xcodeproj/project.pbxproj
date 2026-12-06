@@ -1,0 +1,452 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B1A9E00000000000000000A1 /* VLCKit in Frameworks */ = {isa = PBXBuildFile; productRef = B1A9E00000000000000000C1 /* VLCKit */; };
+		B1A9E00000000000000000A2 /* BuildInfo.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A9E00000000000000000F3 /* BuildInfo.generated.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B1A9E00000000000000000D2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B1A9E0000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B1A9E0000000000000000101;
+			remoteInfo = Binge;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		B1A9E00000000000000000F1 /* Binge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Binge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1A9E00000000000000000F2 /* BingeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BingeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B1A9E00000000000000000F3 /* BuildInfo.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildInfo.generated.swift; sourceTree = DERIVED_FILE_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		B1A9E00000000000000000E1 /* Binge */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Binge;
+			sourceTree = "<group>";
+		};
+		B1A9E00000000000000000E2 /* BingeTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BingeTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		B1A9E0000000000000000201 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1A9E00000000000000000A1 /* VLCKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1A9E0000000000000000211 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B1A9E0000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				B1A9E00000000000000000E1 /* Binge */,
+				B1A9E00000000000000000E2 /* BingeTests */,
+				B1A9E0000000000000000004 /* Generated */,
+				B1A9E0000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B1A9E0000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B1A9E00000000000000000F1 /* Binge.app */,
+				B1A9E00000000000000000F2 /* BingeTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B1A9E0000000000000000004 /* Generated */ = {
+			isa = PBXGroup;
+			children = (
+				B1A9E00000000000000000F3 /* BuildInfo.generated.swift */,
+			);
+			name = Generated;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B1A9E0000000000000000101 /* Binge */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1A9E0000000000000000401 /* Build configuration list for PBXNativeTarget "Binge" */;
+			buildPhases = (
+				B1A9E0000000000000000204 /* Stamp build number and date */,
+				B1A9E0000000000000000202 /* Sources */,
+				B1A9E0000000000000000201 /* Frameworks */,
+				B1A9E0000000000000000203 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B1A9E00000000000000000E1 /* Binge */,
+			);
+			name = Binge;
+			packageProductDependencies = (
+				B1A9E00000000000000000C1 /* VLCKit */,
+			);
+			productName = Binge;
+			productReference = B1A9E00000000000000000F1 /* Binge.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B1A9E0000000000000000102 /* BingeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1A9E0000000000000000402 /* Build configuration list for PBXNativeTarget "BingeTests" */;
+			buildPhases = (
+				B1A9E0000000000000000212 /* Sources */,
+				B1A9E0000000000000000211 /* Frameworks */,
+				B1A9E0000000000000000213 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B1A9E00000000000000000D1 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B1A9E00000000000000000E2 /* BingeTests */,
+			);
+			name = BingeTests;
+			packageProductDependencies = (
+			);
+			productName = BingeTests;
+			productReference = B1A9E00000000000000000F2 /* BingeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B1A9E0000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					B1A9E0000000000000000101 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					B1A9E0000000000000000102 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = B1A9E0000000000000000101;
+					};
+				};
+			};
+			buildConfigurationList = B1A9E0000000000000000403 /* Build configuration list for PBXProject "Binge" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B1A9E0000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B1A9E00000000000000000B1 /* XCLocalSwiftPackageReference "Packages/VLCKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = B1A9E0000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B1A9E0000000000000000101 /* Binge */,
+				B1A9E0000000000000000102 /* BingeTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B1A9E0000000000000000203 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1A9E0000000000000000213 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B1A9E0000000000000000204 /* Stamp build number and date */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp build number and date";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/BuildInfo.generated.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/stamp-build.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		B1A9E0000000000000000202 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1A9E00000000000000000A2 /* BuildInfo.generated.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1A9E0000000000000000212 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B1A9E00000000000000000D1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B1A9E0000000000000000101 /* Binge */;
+			targetProxy = B1A9E00000000000000000D2 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		B1A9E0000000000000000301 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		B1A9E0000000000000000302 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		B1A9E0000000000000000303 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Binge;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Binge plays and tracks TV shows stored in your Desktop folder.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Binge plays and tracks TV shows stored in your Documents folder.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Binge plays and tracks TV shows stored in your Downloads folder.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Personal use. Playback by VLCKit (LGPL).";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Binge plays and tracks TV shows stored on your NAS.";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Binge plays and tracks TV shows stored on external drives.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jonpike.binge;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		B1A9E0000000000000000304 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Binge;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "Binge plays and tracks TV shows stored in your Desktop folder.";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "Binge plays and tracks TV shows stored in your Documents folder.";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "Binge plays and tracks TV shows stored in your Downloads folder.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Personal use. Playback by VLCKit (LGPL).";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "Binge plays and tracks TV shows stored on your NAS.";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "Binge plays and tracks TV shows stored on external drives.";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jonpike.binge;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		B1A9E0000000000000000305 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jonpike.bingeTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Binge.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Binge";
+			};
+			name = Debug;
+		};
+		B1A9E0000000000000000306 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jonpike.bingeTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Binge.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Binge";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B1A9E0000000000000000401 /* Build configuration list for PBXNativeTarget "Binge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1A9E0000000000000000303 /* Debug */,
+				B1A9E0000000000000000304 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B1A9E0000000000000000402 /* Build configuration list for PBXNativeTarget "BingeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1A9E0000000000000000305 /* Debug */,
+				B1A9E0000000000000000306 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B1A9E0000000000000000403 /* Build configuration list for PBXProject "Binge" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1A9E0000000000000000301 /* Debug */,
+				B1A9E0000000000000000302 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		B1A9E00000000000000000B1 /* XCLocalSwiftPackageReference "Packages/VLCKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/VLCKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B1A9E00000000000000000C1 /* VLCKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VLCKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = B1A9E0000000000000000001 /* Project object */;
+}

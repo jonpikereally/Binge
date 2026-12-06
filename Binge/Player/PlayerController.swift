@@ -1,0 +1,364 @@
+//
+//  PlayerController.swift
+//  Binge
+//
+//  Owns VLC's media player and turns its callbacks into simple observable
+//  state (status, current time, length) for the SwiftUI views.
+//
+//  Threading: every VLC call is made on the main actor. VLC's delegate
+//  callbacks may arrive on VLC's own threads, so they hop to the main actor
+//  and then read VLC's *live* state, which makes late or out-of-order
+//  callbacks harmless.
+//
+
+import AppKit
+import Observation
+import VLCKit
+
+@MainActor
+@Observable
+final class PlayerController: NSObject {
+
+    /// What the player is doing, simplified from VLC's states.
+    enum Status: Equatable {
+        case idle      // nothing loaded
+        case opening   // VLC is opening the file and hasn't shown a frame yet
+        case playing
+        case paused
+        case ended     // reached the end of the file
+        case failed    // VLC reported an error (already shown to the user)
+    }
+
+    // MARK: - Observable state
+
+    private(set) var status: Status = .idle
+    private(set) var currentURL: URL?
+    /// Current playback position in milliseconds.
+    private(set) var timeMs = 0
+    /// Length of the file in milliseconds (0 until VLC knows it).
+    private(set) var lengthMs = 0
+    /// Volume 0–100 (VLC's 100 is normal level). Remembered between launches.
+    private(set) var volume: Int
+    private(set) var isMuted = false
+
+    var hasMedia: Bool { currentURL != nil }
+
+    /// File name without extension, used as the window title for now.
+    var title: String { currentURL?.deletingPathExtension().lastPathComponent ?? "" }
+
+    /// True while playing or about to play; drives the play/pause button.
+    var isPlayingOrStarting: Bool { status == .playing || status == .opening }
+
+    /// How far through the file we are, 0…1.
+    var fraction: Double {
+        lengthMs > 0 ? min(1, Double(timeMs) / Double(lengthMs)) : 0
+    }
+
+    // MARK: - VLC objects (not observed)
+
+    /// The view VLC draws into. Created once and reused for every file.
+    @ObservationIgnored let videoView: VLCVideoView
+    @ObservationIgnored private let mediaPlayer: VLCMediaPlayer
+    @ObservationIgnored private let errors: ErrorCenter
+
+    /// A seek to do as soon as playback actually starts. VLC ignores seeks
+    /// while a file is still opening, so they're parked here until then.
+    @ObservationIgnored private var pendingSeekMs: Int?
+
+    /// Whether the current file has shown at least one frame (its clock has
+    /// moved). Separates "couldn't open" (BG-103) from "stopped partway" (BG-104).
+    @ObservationIgnored private var hasStartedPlaying = false
+
+    /// True between Binge asking VLC to pause and the user resuming. VLC also
+    /// reports "paused" when a file runs out, so this tells the two apart.
+    @ObservationIgnored private var pauseRequested = false
+
+    private static let volumeKey = "player.volume"
+
+    init(errors: ErrorCenter) {
+        self.errors = errors
+        let view = VLCVideoView(frame: .zero)
+        view.backColor = .black
+        self.videoView = view
+        self.mediaPlayer = VLCMediaPlayer(videoView: view)
+        let savedVolume = UserDefaults.standard.object(forKey: Self.volumeKey) as? Int
+        self.volume = min(100, max(0, savedVolume ?? 100))
+        super.init()
+        mediaPlayer.delegate = self
+
+        // Stop VLC cleanly on quit so it lets go of the file (and, from
+        // milestone 3, so the last position gets saved).
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.close() }
+        }
+    }
+
+    // MARK: - Opening and closing
+
+    /// Opens a video file and starts playing it from the beginning.
+    /// Problems are reported to the ErrorCenter rather than thrown.
+    func open(_ url: URL) {
+        if let problem = Self.problem(with: url) {
+            errors.report(problem)
+            return
+        }
+        mediaPlayer.stop()
+        currentURL = url
+        timeMs = 0
+        lengthMs = 0
+        pendingSeekMs = nil
+        hasStartedPlaying = false
+        pauseRequested = false
+        status = .opening
+        mediaPlayer.media = VLCMedia(url: url)
+        mediaPlayer.play()
+    }
+
+    /// Stops playback and unloads the file.
+    func close() {
+        guard hasMedia else { return }
+        mediaPlayer.stop()
+        mediaPlayer.media = nil
+        currentURL = nil
+        status = .idle
+        timeMs = 0
+        lengthMs = 0
+        pendingSeekMs = nil
+    }
+
+    /// Checks a URL before handing it to VLC, so a missing or unreadable file
+    /// gets its own error code instead of VLC's generic failure.
+    /// Returns nil when the file looks playable.
+    nonisolated static func problem(with url: URL) -> BingeError? {
+        guard url.isFileURL else {
+            return BingeError(.notAFile, detail: url.absoluteString)
+        }
+        let path = url.path(percentEncoded: false)
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
+            return BingeError(.fileNotFound, detail: path)
+        }
+        if isDirectory.boolValue {
+            return BingeError(.notAFile, detail: path)
+        }
+        guard FileManager.default.isReadableFile(atPath: path) else {
+            return BingeError(.fileNotReadable, detail: path)
+        }
+        return nil
+    }
+
+    // MARK: - Transport
+
+    func togglePlayPause() {
+        guard hasMedia, status != .failed else { return }
+        if status == .ended {
+            restart(atMs: 0)
+        } else if mediaPlayer.isPlaying {
+            pauseRequested = true
+            mediaPlayer.pause()
+        } else {
+            pauseRequested = false
+            mediaPlayer.play()
+        }
+    }
+
+    /// Jumps forwards (positive) or backwards (negative) by a number of seconds.
+    func skip(seconds: Int) {
+        guard hasMedia, status != .failed else { return }
+        if lengthMs == 0 && status != .ended {
+            // Length not known yet: let VLC do a relative jump.
+            if seconds >= 0 {
+                mediaPlayer.jumpForward(Int32(seconds))
+            } else {
+                mediaPlayer.jumpBackward(Int32(-seconds))
+            }
+            return
+        }
+        seek(toMs: timeMs + seconds * 1000)
+    }
+
+    /// Seeks to a point given as a fraction of the file, 0…1 (the scrub bar).
+    func seek(toFraction fraction: Double) {
+        guard lengthMs > 0 else { return }
+        seek(toMs: Int(fraction * Double(lengthMs)))
+    }
+
+    /// Seeks to an absolute time in milliseconds.
+    func seek(toMs requestedMs: Int) {
+        guard hasMedia, status != .failed else { return }
+        // Stay a second short of the end so a seek never silently finishes the file.
+        let upperBound = lengthMs > 0 ? max(0, lengthMs - 1000) : Int(Int32.max)
+        let target = min(max(0, requestedMs), upperBound)
+
+        switch status {
+        case .ended:
+            restart(atMs: target)
+        case .opening:
+            pendingSeekMs = target
+            timeMs = target
+        default:
+            mediaPlayer.time = VLCTime(int: Int32(clamping: target))
+            timeMs = target   // VLC doesn't always send a time update while paused
+        }
+    }
+
+    /// Plays the current file again after it has ended, optionally from a point.
+    private func restart(atMs ms: Int) {
+        pendingSeekMs = ms > 0 ? ms : nil
+        pauseRequested = false
+        timeMs = ms
+        status = .opening
+        mediaPlayer.stop()
+        mediaPlayer.play()
+    }
+
+    // MARK: - Audio
+
+    func setVolume(_ newValue: Int) {
+        volume = min(100, max(0, newValue))
+        UserDefaults.standard.set(volume, forKey: Self.volumeKey)
+        if isMuted && volume > 0 { isMuted = false }
+        applyAudioSettings()
+    }
+
+    func toggleMute() {
+        isMuted.toggle()
+        applyAudioSettings()
+    }
+
+    /// VLC only has an audio output once a file is playing, so this is also
+    /// called every time playback starts.
+    private func applyAudioSettings() {
+        guard let audio = mediaPlayer.audio else { return }
+        audio.volume = Int32(volume)
+        audio.isMuted = isMuted
+    }
+
+    // MARK: - Reacting to VLC
+    //
+    // What VLCKit 3.7.4 actually reports (traced on 2026-12-06, see
+    // PlayerPlaybackTests), which is not what the state names suggest:
+    //  • While a file plays it sends "buffering" over and over with
+    //    isPlaying = true, and often never sends "playing" at all.
+    //  • When a file runs out it sends "paused", not "ended".
+    //  • A file it can't decode (random bytes) sends "playing" then "paused"
+    //    at 0:00, with no "error".
+    // So Binge decides for itself:
+    //  • playing = VLC says isPlaying and the clock has moved;
+    //  • paused  = "paused" after Binge asked for a pause;
+    //  • ended   = "paused"/"ended" that Binge didn't ask for, near the end;
+    //  • BG-103  = it stopped like that without ever showing a frame.
+
+    fileprivate func vlcStateChanged() {
+        guard hasMedia, status != .failed else { return }
+        refreshLength()
+
+        switch mediaPlayer.state {
+        case .error:
+            fail(hasStartedPlaying ? .playbackStopped : .cannotOpen,
+                 vlcMessage: VLCLibrary.currentErrorMessage ?? "VLC gave no further detail.")
+
+        case .ended:
+            playbackRanOut()
+
+        case .paused:
+            if pauseRequested {
+                status = .paused
+            } else if !hasStartedPlaying || isNearEnd {
+                playbackRanOut()
+            } else {
+                // VLC paused by itself in the middle; just show it as paused.
+                status = .paused
+            }
+
+        case .opening, .buffering, .playing, .esAdded:
+            if mediaPlayer.isPlaying && hasStartedPlaying {
+                // Resumed after a pause.
+                markPlaying()
+            } else if !hasStartedPlaying && !pauseRequested {
+                status = .opening
+            }
+
+        case .stopped:
+            // Only happens when Binge itself stops VLC, and Binge sets its own
+            // status when it does that.
+            break
+
+        @unknown default:
+            break
+        }
+    }
+
+    fileprivate func vlcTimeChanged() {
+        guard hasMedia, status != .failed else { return }
+        refreshLength()
+
+        if let target = pendingSeekMs, mediaPlayer.isPlaying {
+            // Playback is running now, so VLC will accept the parked seek.
+            pendingSeekMs = nil
+            mediaPlayer.time = VLCTime(int: Int32(clamping: target))
+            timeMs = target
+            markPlaying()
+            return
+        }
+        // While a seek is still parked, ignore VLC's time so the bar doesn't jump back.
+        guard pendingSeekMs == nil else { return }
+
+        timeMs = Int(mediaPlayer.time.intValue)
+        if timeMs > 0 && mediaPlayer.isPlaying { markPlaying() }
+    }
+
+    /// Playback is really running (the clock moves).
+    private func markPlaying() {
+        hasStartedPlaying = true
+        pauseRequested = false
+        if status != .playing {
+            status = .playing
+            applyAudioSettings()
+        }
+    }
+
+    /// VLC stopped on its own: the end of the file, or a file it couldn't play.
+    private func playbackRanOut() {
+        guard hasStartedPlaying else {
+            fail(.cannotOpen, vlcMessage: VLCLibrary.currentErrorMessage
+                 ?? "VLC opened the file but found nothing it could play.")
+            return
+        }
+        status = .ended
+        if lengthMs > 0 { timeMs = lengthMs }
+    }
+
+    /// Within the last 3 seconds (or 2 %) of the file, judged by VLC's own clock.
+    private var isNearEnd: Bool {
+        guard lengthMs > 0 else { return true }
+        let remaining = lengthMs - Int(mediaPlayer.time.intValue)
+        return remaining <= max(3_000, lengthMs / 50)
+    }
+
+    private func fail(_ code: ErrorCode, vlcMessage: String) {
+        guard status != .failed, let url = currentURL else { return }
+        status = .failed
+        errors.report(BingeError(code, detail: "\(url.path(percentEncoded: false))\nVLC: \(vlcMessage)"))
+    }
+
+    private func refreshLength() {
+        guard lengthMs == 0, let media = mediaPlayer.media else { return }
+        let ms = Int(media.length.intValue)
+        if ms > 0 { lengthMs = ms }
+    }
+}
+
+// MARK: - VLC delegate
+
+extension PlayerController: VLCMediaPlayerDelegate {
+    nonisolated func mediaPlayerStateChanged(_ aNotification: Notification) {
+        Task { @MainActor [weak self] in self?.vlcStateChanged() }
+    }
+
+    nonisolated func mediaPlayerTimeChanged(_ aNotification: Notification) {
+        Task { @MainActor [weak self] in self?.vlcTimeChanged() }
+    }
+}
