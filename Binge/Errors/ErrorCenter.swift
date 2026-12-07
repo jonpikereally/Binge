@@ -35,7 +35,7 @@ struct BingeError: Identifiable, Error, Sendable {
         App: \(AppInfo.summary)
         Playback engine: VLCKit \(AppInfo.vlcKitVersion), libVLC \(AppInfo.libVLCVersion)
         macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
-        Full list of codes: Help → Binge Error List
+        Full list of codes: \(ErrorHelp.publicListURL.absoluteString) (plain text for AI assistants: \(ErrorHelp.plainTextListURL.absoluteString)), or Help → Binge Error List in the app
         """
     }
 }

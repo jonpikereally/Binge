@@ -42,6 +42,26 @@ struct ErrorCatalogTests {
         #expect(error.copyableDetails.contains("BG-101"))
         #expect(error.copyableDetails.contains("/Volumes/TV/Show/S01E01.mkv"))
         #expect(error.copyableDetails.contains("macOS"))
+        #expect(error.copyableDetails.contains(ErrorHelp.publicListURL.absoluteString))
+    }
+
+    @Test func tooltipsPointAtThePublicList() {
+        #expect(ErrorHelp.tooltip(for: .updateStale).contains("BG-713"))
+        #expect(ErrorHelp.tooltip(for: .updateStale).contains(ErrorHelp.publicListURL.absoluteString))
+    }
+
+    /// ERRORS.md is written from this; release.sh checks every code made it in.
+    @Test func publicListHasARowForEveryCode() {
+        let markdown = ErrorHelp.markdown
+        #expect(markdown.contains(ErrorHelp.plainTextListURL.absoluteString))
+        for code in ErrorCode.allCases {
+            #expect(markdown.contains("| \(code.rawValue) | **\(code.title).**"), "\(code.rawValue) has no row")
+        }
+        // Each table row has exactly four unescaped pipes, so no text breaks the table.
+        for line in markdown.split(separator: "\n") where line.hasPrefix("| BG-") {
+            let pipes = line.replacingOccurrences(of: "\\|", with: "").filter { $0 == "|" }.count
+            #expect(pipes == 4, "\(line.prefix(12)) breaks the table")
+        }
     }
 
     @Test func wholeListMentionsEveryCode() {

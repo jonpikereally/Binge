@@ -2,9 +2,10 @@
 //  BingeCommands.swift
 //  Binge
 //
-//  Menu bar items: About (with build info) and Quit; File → Open Video…,
-//  Add Library Folder… and Rescan Library; Playback (everything the player's
-//  controls do); Help → Binge Error List.
+//  Menu bar items: About (with build info), Check for Updates… and the other
+//  update items, and Quit; File → Open Video…, Add Library Folder… and Rescan
+//  Library; Playback (everything the player's controls do); Help → Binge
+//  Error List, in the app and online.
 //
 
 import AppKit
@@ -15,10 +16,13 @@ struct BingeCommands: Commands {
     let errors: ErrorCenter
     let library: Library
     let watch: WatchProgress
+    let updater: Updater
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Binge") { AboutPanel.show() }
+            Divider()
+            UpdateMenuItems(updater: updater, errors: errors)
         }
 
         CommandGroup(replacing: .appTermination) {
@@ -41,6 +45,7 @@ struct BingeCommands: Commands {
 
         CommandGroup(replacing: .help) {
             ErrorListMenuItem(errors: errors)
+            Button("Binge Error List Online") { NSWorkspace.shared.open(ErrorHelp.publicListURL) }
         }
     }
 }
@@ -77,20 +82,60 @@ private struct AddFolderMenuItem: View {
     }
 }
 
-/// Binge → Quit Binge (⌘Q). AppKit ignores Quit while a window has a sheet
-/// open (an error message, say), so close any sheets first.
+/// Binge → Check for Updates…, Update Source…, Binge on GitHub and the version.
+/// The first item reads "Checking for Updates…" while a check runs and
+/// "⬆︎ Install Update to vX…" once a newer version is out.
+private struct UpdateMenuItems: View {
+    let updater: Updater
+    let errors: ErrorCenter
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button(checkTitle) {
+            Task { await updater.checkFromMenu(report: report) }
+        }
+        .disabled(updater.isChecking || updater.isInstalling)
+        Button("Update Source…") { updater.editUpdateSource(report: report) }
+            .disabled(updater.isInstalling)
+        Button("Binge on GitHub") { NSWorkspace.shared.open(Updater.repositoryURL) }
+        Button("Version \(AppInfo.version) (build \(AppInfo.buildNumber))") {}
+            .disabled(true)
+    }
+
+    private var checkTitle: String {
+        if updater.isInstalling { return "Installing Update…" }
+        if updater.isChecking { return "Checking for Updates…" }
+        if let newer = updater.available { return "⬆︎ Install Update to v\(newer.version)…" }
+        return "Check for Updates…"
+    }
+
+    /// Errors show in the main window's error sheet, so make sure it's open.
+    private func report(_ error: BingeError) {
+        openWindow(id: WindowID.main)
+        errors.report(error)
+    }
+}
+
+/// Binge → Quit Binge (⌘Q).
 private struct QuitMenuItem: View {
     let errors: ErrorCenter
 
     var body: some View {
-        Button("Quit Binge") {
-            errors.current = nil
-            for window in NSApp.windows {
-                if let sheet = window.attachedSheet { window.endSheet(sheet) }
-            }
-            NSApp.terminate(nil)
+        Button("Quit Binge") { AppQuit.quit(errors: errors) }
+            .keyboardShortcut("q")
+    }
+}
+
+enum AppQuit {
+    /// AppKit ignores Quit while a window has a sheet open (an error message,
+    /// say), so this closes any sheets first.
+    @MainActor
+    static func quit(errors: ErrorCenter) {
+        errors.current = nil
+        for window in NSApp.windows {
+            if let sheet = window.attachedSheet { window.endSheet(sheet) }
         }
-        .keyboardShortcut("q")
+        NSApp.terminate(nil)
     }
 }
 

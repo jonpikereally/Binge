@@ -15,3 +15,6 @@ Packages/VLCKit/.build/
 .DS_Store
 *conflicted copy*
 .claude/settings.local.json
+
+# Coverage data left by running a built Binge from this folder
+*.profraw

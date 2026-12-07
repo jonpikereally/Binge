@@ -30,6 +30,8 @@ struct ErrorListView: View {
                     Text("Every error in Binge shows a code like BG-101. Find it here to see what it means and what to try.")
                     Text("To get help from an AI assistant: click **Copy Error Details** on the error, paste that in, then click **Copy Whole List** above and paste this list too.")
                         .foregroundStyle(.secondary)
+                    Link("This list is also online: \(ErrorHelp.publicListURL.absoluteString)", destination: ErrorHelp.publicListURL)
+                        .help("Opens the public Binge error list on GitHub in your browser.")
                 }
 
                 ForEach(ErrorArea.allCases) { area in

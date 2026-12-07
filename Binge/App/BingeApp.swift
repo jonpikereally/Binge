@@ -3,8 +3,12 @@
 //  Binge
 //
 //  App entry point. Creates the long-lived objects (the error centre, the
-//  library database, the library, the player, watch progress and artwork)
-//  and declares the windows: the main window, the Error List and Settings.
+//  library database, the library, the player, watch progress, artwork and
+//  the updater) and declares the windows: the main window, the Error List
+//  and Settings.
+//
+//  `Binge --print-error-list` prints the public ERRORS.md and quits
+//  (scripts/release.sh uses it).
 //
 
 import SwiftData
@@ -23,9 +27,14 @@ struct BingeApp: App {
     @State private var library: Library
     @State private var watch: WatchProgress
     @State private var artwork: Artwork
+    @State private var updater: Updater
     private let container: ModelContainer
 
     init() {
+        if CommandLine.arguments.contains("--print-error-list") {
+            print(ErrorHelp.markdown, terminator: "")
+            exit(0)
+        }
         let errors = ErrorCenter()
         let container = LibraryDatabase.makeContainer(errors: errors)
         self.container = container
@@ -38,6 +47,12 @@ struct BingeApp: App {
         _library = State(initialValue: library)
         _watch = State(initialValue: watch)
         _artwork = State(initialValue: Self.makeArtwork(library: library, errors: errors))
+        let updater = Updater(errors: errors)
+        if !AppInfo.isRunningTests {
+            updater.reportFailedUpdateIfAny()
+            updater.startAutomaticChecks()
+        }
+        _updater = State(initialValue: updater)
     }
 
     /// While tests run, artwork never touches the Keychain or the real cache.
@@ -72,7 +87,7 @@ struct BingeApp: App {
         }
         .defaultSize(width: 1100, height: 680)
         .commands {
-            BingeCommands(player: player, errors: errors, library: library, watch: watch)
+            BingeCommands(player: player, errors: errors, library: library, watch: watch, updater: updater)
         }
 
         Window("Binge Error List", id: WindowID.errorList) {

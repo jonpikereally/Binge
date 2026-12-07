@@ -2,7 +2,7 @@
 
 A personal "Netflix" for TV shows stored as local files (Mac or Synology NAS over SMB),
 built on VLC's playback engine. Native macOS app: Swift + SwiftUI, macOS 15+, Apple silicon only.
-Personal use; not sandboxed, not notarized.
+Personal use; not sandboxed, not notarized. MIT licence (VLCKit itself is LGPL).
 
 ## First-time setup
 
@@ -20,6 +20,51 @@ its version line changes.
 
 In Xcode: **⌘R** runs the app, **⌘U** runs the tests.
 
+## Installing your everyday copy
+
+```bash
+./scripts/install.sh
+```
+
+Builds Binge (Release, Apple silicon) in a temporary folder, quits Binge if it's open, installs it as
+`~/Applications/Binge.app` and opens it. Run it again after pulling new code. macOS may ask once more
+before the new build can use your TMDB key (Always Allow) or your NAS and drives (Allow).
+
+## Updates
+
+Binge updates itself from this repo, like Jon's other apps:
+
+- 5 seconds after launch and every 6 hours it reads
+  `https://raw.githubusercontent.com/jonpikereally/Binge/main/updates/latest.json`
+  (`{"version", "url", "notes"}`). These checks fail quietly; the problem only goes to the log.
+- When a newer version is out, **Binge → Check for Updates…** reads **⬆︎ Install Update to vX…** and the
+  Dock icon gets a ↑ badge. A check that finds nothing says "Binge is up to date".
+- Installing shows the version and notes, then downloads the zip and checks it: the bundle ID must be
+  `com.jonpike.binge` and the version must be the one announced (GitHub can serve an old cached file
+  for a few minutes after a release: BG-713). A script then waits for Binge to quit, swaps the app
+  (putting the old one back if the copy fails: BG-712), and reopens it. A copy opened straight from
+  Downloads (App Translocation) is installed into `~/Applications` instead.
+- **Binge → Update Source…** points one Mac at a different `latest.json`, a web address or a file
+  path; empty means the built-in one. **Binge → Binge on GitHub** opens this repo.
+- The repo has to be **public**: raw.githubusercontent.com and release downloads give a 404 for a
+  private repo (BG-704).
+
+`Binge/Updates/Updater.swift` has all of it; `UpdaterTests` checks the version comparison, the feed and
+each way a download can be refused.
+
+## Releasing
+
+1. On `main`, write what's new in `RELEASE_NOTES.txt`.
+2. Run `./scripts/release.sh 1.1` (with the new version number). It sets `MARKETING_VERSION`, builds,
+   rebuilds `ERRORS.md` from the catalogue, makes `Binge-1.1.zip` (the app, "Install Binge.command" and a
+   README) in a temporary folder, and writes `updates/latest.json` last.
+3. Paste the one command it prints. It commits and pushes, uploads the zip as GitHub release `v1.1`,
+   and only then pushes `latest.json`, so no copy is offered an update it can't download.
+
+The zip goes to GitHub Releases, not into git, because VLCKit makes Binge about 90 MB: committing every
+release would make the repo (and its Dropbox copy) grow by tens of MB each time. `latest.json`'s `url`
+is the release's download address.
+
 ## Playback engine: VLCKit 3.7.4
 
 - **Why 3.x:** VLCKit 4 is still alpha (4.0.0-a27 in Dec 2026). 3.x is the stable line VLC.app uses.
@@ -36,6 +81,7 @@ In Xcode: **⌘R** runs the app, **⌘U** runs the tests.
 ```
 Binge/
   App/        entry point, menus, About panel, version/build info
+  Updates/    Updater: Check for Updates, Update Source…, the swap script
   Player/     PlayerController (wraps VLCMediaPlayer), video view, controls, keyboard,
               audio/subtitle tracks (MediaTracks), the up-next card (UpNextView)
   Home/       the home screen: HomeRows (what goes in each row), cards, HomeView
@@ -49,7 +95,17 @@ Binge/
 BingeTests/   Swift Testing tests + Fixtures/ (tiny sample MKV, one with extra audio and
               subtitle tracks, and a corrupt one)
 Packages/VLCKit/  local package; VLCKit.xcframework is fetched, not committed
-scripts/      fetch-vlckit.sh, stamp-build.sh, tmdb-stand-in.py (a fake TMDB for trying artwork)
+scripts/      fetch-vlckit.sh, install.sh, release.sh, stamp-build.sh,
+              tmdb-stand-in.py (a fake TMDB for trying artwork), make-icon.swift (draws the app icon)
+updates/      latest.json, the update feed every installed copy reads
+ERRORS.md     the public error list, generated from ErrorCatalog.swift by release.sh
+```
+
+The app icon (a stack of episodes, the front one playing) is drawn in code by `scripts/make-icon.swift`,
+which writes every size into `Assets.xcassets/AppIcon.appiconset`:
+
+```bash
+swiftc -o /tmp/make-icon scripts/make-icon.swift && /tmp/make-icon Binge/Assets.xcassets/AppIcon.appiconset
 ```
 
 ## The library
@@ -156,13 +212,24 @@ Every error the user can see has a code `BG-` + 3 digits, grouped by area:
 | 4xx | Home screen |
 | 5xx | Artwork and TMDB |
 | 6xx | Settings and Keychain |
-| 8xx | Setup scripts (printed in Terminal) |
+| 7xx | Updates |
+| 8xx | Scripts (printed in Terminal) |
 | 9xx | General |
 
 **`Binge/Errors/ErrorCatalog.swift` is the only list.** Its switches are exhaustive, so a new
 code won't compile until it has a title, a meaning and a fix. The Error List window
 (Help → Binge Error List), the tooltips and "Copy Error Details" all read from it. Never
 renumber or reuse a code. Errors are also logged to `~/Library/Logs/Binge/Binge.log`.
+
+The public copy is [ERRORS.md](ERRORS.md) (plain text for AI assistants:
+https://raw.githubusercontent.com/jonpikereally/Binge/main/ERRORS.md). Tooltips and copied details
+link to it, and Help → Binge Error List Online opens it. Don't edit it by hand: `release.sh` rewrites it
+with `Binge --print-error-list`, and stops if any code in the app or the scripts is missing (BG-808).
+To refresh it without releasing, run the built app with that flag:
+
+```bash
+"$HOME/Applications/Binge.app/Contents/MacOS/Binge" --print-error-list > ERRORS.md
+```
 
 ## Build number and date
 
@@ -189,3 +256,5 @@ Binge → About Binge shows all three. Before the first commit it shows build 0.
 4. ✅ Home screen rows
 5. ✅ Player polish + autoplay next
 6. ✅ Artwork (TMDB + frame grabs)
+
+Since then: the app icon, Check for Updates, the public error list, `install.sh` and `release.sh`.
