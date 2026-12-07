@@ -1,3 +1,5 @@
+// Mac only: the iPad app (BingeiPad/) leaves this file out.
+#if os(macOS)
 //
 //  PlayerKeyboard.swift
 //  Binge
@@ -69,3 +71,4 @@ enum PlayerKeyboard {
         return true
     }
 }
+#endif

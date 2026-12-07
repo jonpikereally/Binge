@@ -18,7 +18,9 @@
 //    any results are applied, so moves between library folders work too.
 //
 
+#if os(macOS)
 import AppKit
+#endif
 import Foundation
 import Observation
 import SwiftData
@@ -32,12 +34,14 @@ enum FolderStatus: Equatable {
     case offline(looksEmpty: Bool)
     case notReadable(String)
     case failed(String)
+    /// iPad: iPadOS no longer lets Binge into the folder; it has to be added again.
+    case accessLost
 
     /// Whether files in the folder can be played. Unknown counts as yes, so
     /// the library isn't greyed out while the launch scan runs.
     var isReachable: Bool {
         switch self {
-        case .offline, .notReadable: false
+        case .offline, .notReadable, .accessLost: false
         default: true
         }
     }
@@ -48,6 +52,7 @@ enum FolderStatus: Equatable {
         case .offline: .folderOffline
         case .notReadable: .folderNotReadable
         case .failed: .scanFailed
+        case .accessLost: .folderAccessLost
         case .online(_, let unreadable) where unreadable > 0: .filesUnreadable
         default: nil
         }
@@ -69,6 +74,9 @@ final class Library {
     @ObservationIgnored private var scanAgain = false
     @ObservationIgnored private var volumeObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var didLaunchScan = false
+    /// iPad: folders whose saved permission couldn't be reopened. They aren't
+    /// scanned (that would only fail) until they're added again.
+    @ObservationIgnored private var lostAccess: Set<String> = []
 
     init(container: ModelContainer, errors: ErrorCenter) {
         self.container = container
@@ -91,8 +99,17 @@ final class Library {
     @discardableResult
     func addFolder(_ url: URL) async -> Bool {
         let path = LibraryPath.normalized(url)
+        if lostAccess.contains(path) {
+            // Picked again after its permission was lost: it's back.
+            lostAccess.remove(path)
+            await rescan()
+            return true
+        }
         if let clash = fetch(LibraryFolder.self).first(where: { LibraryPath.overlaps($0.path, path) }) {
             errors.report(.folderOverlaps, detail: "You picked: \(path)\nAlready in the library: \(clash.path)")
+            #if os(iOS)
+            if clash.path != path { FolderAccess.forget(path) }
+            #endif
             return false
         }
         context.insert(LibraryFolder(path: path))
@@ -108,6 +125,10 @@ final class Library {
             episode.isMissing = true
         }
         statuses[folder.path] = nil
+        lostAccess.remove(folder.path)
+        #if os(iOS)
+        FolderAccess.forget(folder.path)
+        #endif
         context.delete(folder)
         deleteEmptyShows()
         save()
@@ -117,8 +138,28 @@ final class Library {
     /// password saved in the keychain, or asks for one. When the share mounts,
     /// the volume watcher rescans.
     func connect(_ folder: LibraryFolder) {
+        #if os(macOS)
         guard let address = folder.remountURL, let url = URL(string: address) else { return }
         NSWorkspace.shared.open(url)
+        #endif
+    }
+
+    /// Moves a library folder, with its episodes and their progress, to a new
+    /// path: on the iPad, a NAS share that Files mounted under a new name.
+    /// Does nothing if a library folder already has the new path.
+    func relocateFolder(from oldPath: String, to newPath: String) {
+        let folders = fetch(LibraryFolder.self)
+        guard oldPath != newPath,
+              let folder = folders.first(where: { $0.path == oldPath }),
+              !folders.contains(where: { $0.path == newPath }) else { return }
+        for episode in fetch(Episode.self) where episode.folderPath == oldPath {
+            episode.path = newPath + "/" + LibraryPath.relative(episode.path, to: oldPath)
+            episode.folderPath = newPath
+        }
+        folder.path = newPath
+        if let status = statuses.removeValue(forKey: oldPath) { statuses[newPath] = status }
+        if lostAccess.remove(oldPath) != nil { lostAccess.insert(newPath) }
+        save()
     }
 
     // MARK: - Scanning
@@ -128,6 +169,16 @@ final class Library {
     func scanOnLaunch() async {
         guard !didLaunchScan, !AppInfo.isRunningTests else { return }
         didLaunchScan = true
+        #if os(iOS)
+        await reopenFolders()
+        #endif
+        await rescan()
+    }
+
+    /// Rescans, but only once the launch scan has run (the iPad calls this
+    /// each time Binge comes back to the front).
+    func rescanIfLaunched() async {
+        guard didLaunchScan else { return }
         await rescan()
     }
 
@@ -146,8 +197,22 @@ final class Library {
         } while scanAgain
     }
 
+    #if os(iOS)
+    /// Reopens the saved permission for every library folder (FolderAccess).
+    private func reopenFolders() async {
+        let paths = fetch(LibraryFolder.self).map(\.path)
+        guard !paths.isEmpty else { return }
+        let restored = await Task.detached(priority: .userInitiated) {
+            FolderAccess.restoreAll(libraryPaths: paths)
+        }.value
+        for move in restored.moved { relocateFolder(from: move.from, to: move.to) }
+        lostAccess = Set(restored.lost)
+        for path in restored.lost { statuses[path] = .accessLost }
+    }
+    #endif
+
     private func scanAllFolders() async {
-        let folderPaths = fetch(LibraryFolder.self).map(\.path)
+        let folderPaths = fetch(LibraryFolder.self).map(\.path).filter { !lostAccess.contains($0) }
         guard !folderPaths.isEmpty else { return }
 
         var known: [String: KnownFile] = [:]
@@ -347,9 +412,11 @@ final class Library {
         }
     }
 
-    /// Rescans when a volume holding a library folder mounts (the NAS comes
-    /// back) or unmounts (so its shows show as offline straight away).
+    /// Mac: rescans when a volume holding a library folder mounts (the NAS
+    /// comes back) or unmounts (so its shows show as offline straight away).
+    /// The iPad app rescans whenever it comes back to the front instead.
     private func watchVolumes() {
+        #if os(macOS)
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
             let observer = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
@@ -364,6 +431,7 @@ final class Library {
             }
             volumeObservers.append(observer)
         }
+        #endif
     }
 }
 

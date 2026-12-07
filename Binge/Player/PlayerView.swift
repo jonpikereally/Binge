@@ -4,12 +4,16 @@
 //
 //  The video with its controls on top. Click toggles play/pause (unless
 //  that's turned off in Settings → Playback), double-click toggles full screen, and the controls fade out after a few
-//  seconds without mouse movement while playing. After resuming an episode,
+//  seconds without mouse movement while playing. On the iPad a tap does the
+//  same as a click, there's no full screen (Binge already fills the screen),
+//  and a hardware keyboard's keys work as on the Mac. After resuming an episode,
 //  a "Start Over" button shows in the top corner for the first 10 seconds.
 //  When an episode ends, the up-next card (UpNextView) offers the next one.
 //
 
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 struct PlayerView: View {
@@ -29,7 +33,9 @@ struct PlayerView: View {
             // Catches clicks on the video (VLC's own view ignores them).
             Color.clear
                 .contentShape(Rectangle())
+                #if os(macOS)
                 .onTapGesture(count: 2) { toggleFullScreen() }
+                #endif
                 .onTapGesture {
                     if clickToPause { player.togglePlayPause() }
                     showControls()
@@ -66,14 +72,29 @@ struct PlayerView: View {
             if case .active = phase { showControls() }
         }
         .onAppear {
+            #if os(macOS)
             keyMonitor = PlayerKeyboard.start(player: player, onHandled: showControls)
+            #endif
             showControls()
         }
         .onDisappear {
+            #if os(macOS)
             PlayerKeyboard.stop(keyMonitor)
             keyMonitor = nil
+            #endif
             hideTask?.cancel()
         }
+        #if os(iOS)
+        .ignoresSafeArea()
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(action: handleKey)
+        .toolbar(controlsVisible ? .visible : .hidden, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+        .statusBarHidden(!controlsVisible)
+        .persistentSystemOverlays(controlsVisible ? .automatic : .hidden)
+        #endif
         .onChange(of: player.status) { showControls() }
         .toolbar {
             // Same place as the library's own back button. Keeping a toolbar
@@ -91,8 +112,29 @@ struct PlayerView: View {
     }
 
     private func toggleFullScreen() {
+        #if os(macOS)
         player.videoView.window?.toggleFullScreen(nil)
+        #endif
     }
+
+    #if os(iOS)
+    /// A hardware keyboard on the iPad: the same keys as the Mac (PlayerKeyboard.swift).
+    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        guard press.modifiers.isDisjoint(with: [.command, .control, .option]) else { return .ignored }
+        switch press.key {
+        case .space: player.togglePlayPause()
+        case .leftArrow: player.skip(seconds: -10)
+        case .rightArrow: player.skip(seconds: 10)
+        case .downArrow: player.skip(seconds: -60)
+        case .upArrow: player.skip(seconds: 60)
+        default:
+            guard press.characters.lowercased() == "m" else { return .ignored }
+            player.toggleMute()
+        }
+        showControls()
+        return .handled
+    }
+    #endif
 
     /// Shows the controls and (re)starts the timer that hides them again.
     private func showControls() {
@@ -104,7 +146,9 @@ struct PlayerView: View {
             try? await Task.sleep(for: controlsTimeout)
             guard !Task.isCancelled, player.status == .playing else { return }
             withAnimation(.easeIn(duration: 0.4)) { controlsVisible = false }
+            #if os(macOS)
             NSCursor.setHiddenUntilMouseMoves(true)
+            #endif
         }
     }
 }

@@ -11,7 +11,11 @@
 //  posters, 16 / 9 for stills, plus any clipping.
 //
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import SwiftUI
 
 /// A show's poster.
@@ -72,12 +76,12 @@ private struct LoadKey: Hashable {
 
 /// The picture, filling the frame it's given.
 private struct ArtworkPicture: View {
-    let image: NSImage
+    let image: PlatformImage
 
     var body: some View {
         Color.clear
             .overlay {
-                Image(nsImage: image)
+                Image(platformImage: image)
                     .resizable()
                     .interpolation(.high)
                     .scaledToFill()

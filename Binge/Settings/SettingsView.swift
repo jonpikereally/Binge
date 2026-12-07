@@ -2,10 +2,12 @@
 //  SettingsView.swift
 //  Binge
 //
-//  Binge → Settings… (⌘,).
+//  Binge → Settings… (⌘,) on the Mac; the gear button on the iPad.
 //    Library   the folders Binge scans
 //    Playback  when an episode counts as watched, and autoplaying the next one
 //    Artwork   the TMDB key and the artwork cache (ArtworkSettingsView.swift)
+//    About     iPad only: version, build and the error list, which the Mac
+//              has in its Binge and Help menus (AboutSettingsView.swift)
 //
 
 import SwiftData
@@ -20,48 +22,78 @@ struct SettingsView: View {
                 .tabItem { Label("Playback", systemImage: "play.rectangle") }
             ArtworkSettingsView()
                 .tabItem { Label("Artwork", systemImage: "photo.on.rectangle") }
+            #if os(iOS)
+            AboutSettingsView()
+                .tabItem { Label("About", systemImage: "info.circle") }
+            #endif
         }
+        #if os(macOS)
         .frame(width: 600, height: 540)
+        #endif
     }
 }
 
 private struct LibrarySettingsView: View {
     @Environment(Library.self) private var library
+    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    #endif
     @Query(sort: \LibraryFolder.addedAt) private var folders: [LibraryFolder]
     @State private var selection: PersistentIdentifier?
     @State private var removing: LibraryFolder?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            #if os(macOS)
             Text("Binge looks for TV shows in these folders when it opens, when a NAS share connects, and when you click Rescan.")
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            #else
+            Text("Binge looks for TV shows in these folders when it opens, each time you come back to it, and when you tap Rescan. Swipe a folder left to remove it.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            #endif
 
             List(selection: $selection) {
                 ForEach(folders) { folder in
                     FolderSettingsRow(folder: folder)
+                        #if os(iOS)
+                        .swipeActions {
+                            Button("Remove…", role: .destructive) { removing = folder }
+                        }
+                        .contextMenu {
+                            Button("Remove…", role: .destructive) { removing = folder }
+                        }
+                        #endif
                 }
             }
             .overlay {
                 if folders.isEmpty {
-                    Text("No library folders yet. Click Add Folder… to choose one.")
+                    Text("No library folders yet. \(Platform.deviceName == "iPad" ? "Tap" : "Click") Add Folder… to choose one.")
                         .foregroundStyle(.secondary)
                 }
             }
 
             HStack {
-                Button("Add Folder…") {
-                    guard let url = FolderOpenPanel.chooseFolder() else { return }
+                AddFolderButton { url in
                     Task {
+                        let added = await library.addFolder(url)
+                        #if os(macOS)
                         // Errors show in the main window, so bring it forward if there's one.
-                        if !(await library.addFolder(url)) { openWindow(id: WindowID.main) }
+                        if !added { openWindow(id: WindowID.main) }
+                        #else
+                        _ = added
+                        #endif
                     }
+                } label: {
+                    Text("Add Folder…")
                 }
+                #if os(macOS)
                 Button("Remove…") {
                     removing = folders.first { $0.persistentModelID == selection }
                 }
                 .disabled(selection == nil)
+                #endif
                 Spacer()
                 if library.isScanning {
                     ProgressView().controlSize(.small)
@@ -129,13 +161,15 @@ private struct PlaybackSettingsView: View {
             }
 
             Section {
+                #if os(macOS)
                 Toggle("Click the video to play or pause", isOn: $clickToPause)
+                #else
+                Toggle("Tap the video to play or pause", isOn: $clickToPause)
+                #endif
             } header: {
                 Text("Player")
             } footer: {
-                Text(clickToPause
-                     ? "A click on the video plays or pauses it. Double-click is full screen; Space also plays and pauses."
-                     : "A click on the video only shows the controls. Double-click is full screen; Space or the ▶︎ button plays and pauses.")
+                Text(clickToPauseFooter)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -156,6 +190,20 @@ private struct PlaybackSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+private extension PlaybackSettingsView {
+    var clickToPauseFooter: String {
+        #if os(macOS)
+        clickToPause
+            ? "A click on the video plays or pauses it. Double-click is full screen; Space also plays and pauses."
+            : "A click on the video only shows the controls. Double-click is full screen; Space or the ▶︎ button plays and pauses."
+        #else
+        clickToPause
+            ? "A tap on the video plays or pauses it and shows the controls."
+            : "A tap on the video only shows the controls; the ▶︎ button plays and pauses."
+        #endif
     }
 }
 
@@ -181,10 +229,12 @@ private struct FolderSettingsRow: View {
                     .font(.caption)
             }
             Spacer()
+            #if os(macOS)
             if case .offline = status, folder.remountURL != nil {
                 Button("Connect") { library.connect(folder) }
                     .help("Ask Finder to mount the NAS share this folder is on.")
             }
+            #endif
         }
         .padding(.vertical, 3)
     }
@@ -209,6 +259,8 @@ private struct FolderSettingsRow: View {
             problem("Binge isn't allowed to read it", code: .folderNotReadable)
         case .failed:
             problem("Couldn't scan it", code: .scanFailed)
+        case .accessLost:
+            problem("Add it again to give Binge access", code: .folderAccessLost)
         }
     }
 

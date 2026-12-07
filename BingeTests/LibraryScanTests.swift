@@ -180,6 +180,52 @@ struct LibraryScanTests {
         #expect(all.first?.isMissing == false)
     }
 
+    /// The iPad: Files mounts the NAS share under a new path, and the saved
+    /// folder permission now points there. Everything moves with it.
+    @Test func relocatedFolderKeepsEpisodesAndProgress() async throws {
+        let old = try TempFolder("TV")
+        let new = try TempFolder("TV")
+        defer { old.delete(); new.delete() }
+        let file = try old.add("Show/Season 1/Show.S01E01.mkv")
+        try old.add("Show/Season 1/Show.S01E02.mkv")
+        let (library, errors) = makeLibrary()
+        let watch = WatchProgress(library: library, errors: errors, rules: { .standard })
+        await library.addFolder(old.url)
+        watch.record(PlaybackSnapshot(url: file, reason: .closed, positionMs: 600_000,
+                                      durationMs: 2_700_000, didStart: true, reachedEnd: false))
+        let id = try #require(episode(library, named: "Show.S01E01.mkv")).persistentModelID
+
+        // The same share, now at a different path.
+        try FileManager.default.removeItem(at: new.url)
+        try FileManager.default.moveItem(at: old.url, to: new.url)
+        library.relocateFolder(from: old.path, to: new.path)
+        await library.rescan()
+
+        #expect(library.fetch(LibraryFolder.self).map(\.path) == [new.path])
+        let all = library.fetch(Episode.self)
+        #expect(all.count == 2)
+        #expect(all.allSatisfy { $0.folderPath == new.path && !$0.isMissing && LibraryPath.isInside($0.path, new.path) })
+        let moved = try #require(episode(library, named: "Show.S01E01.mkv"))
+        #expect(moved.persistentModelID == id)
+        #expect(moved.positionMs == 600_000)
+        #expect(library.status(of: new.path).isReachable)
+    }
+
+    @Test func relocatingOntoAnotherLibraryFolderDoesNothing() async throws {
+        let first = try TempFolder("One")
+        let second = try TempFolder("Two")
+        defer { first.delete(); second.delete() }
+        try first.add("Show/Season 1/Show.S01E01.mkv")
+        let (library, _) = makeLibrary()
+        await library.addFolder(first.url)
+        await library.addFolder(second.url)
+
+        library.relocateFolder(from: first.path, to: second.path)
+
+        #expect(Set(library.fetch(LibraryFolder.self).map(\.path)) == [first.path, second.path])
+        #expect(library.fetch(Episode.self).first?.folderPath == first.path)
+    }
+
     @Test func offlineFolderKeepsEverything() async throws {
         let tv = try TempFolder()
         defer { tv.delete() }

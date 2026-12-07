@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		B1A9E00000000000000000A1 /* VLCKit in Frameworks */ = {isa = PBXBuildFile; productRef = B1A9E00000000000000000C1 /* VLCKit */; };
 		B1A9E00000000000000000A2 /* BuildInfo.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A9E00000000000000000F3 /* BuildInfo.generated.swift */; };
+		B1A9E00000000000000000A3 /* BuildInfo.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A9E00000000000000000F3 /* BuildInfo.generated.swift */; };
+		B1A9E00000000000000000A4 /* MobileVLCKit in Frameworks */ = {isa = PBXBuildFile; productRef = B1A9E00000000000000000C2 /* MobileVLCKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,6 +27,7 @@
 		B1A9E00000000000000000F1 /* Binge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Binge.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1A9E00000000000000000F2 /* BingeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BingeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1A9E00000000000000000F3 /* BuildInfo.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildInfo.generated.swift; sourceTree = DERIVED_FILE_DIR; };
+		B1A9E00000000000000000F4 /* BingeiPad.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Binge.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -36,6 +39,11 @@
 		B1A9E00000000000000000E2 /* BingeTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = BingeTests;
+			sourceTree = "<group>";
+		};
+		B1A9E00000000000000000E3 /* BingeiPad */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BingeiPad;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -56,6 +64,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B1A9E0000000000000000221 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1A9E00000000000000000A4 /* MobileVLCKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -64,6 +80,7 @@
 			children = (
 				B1A9E00000000000000000E1 /* Binge */,
 				B1A9E00000000000000000E2 /* BingeTests */,
+				B1A9E00000000000000000E3 /* BingeiPad */,
 				B1A9E0000000000000000004 /* Generated */,
 				B1A9E0000000000000000003 /* Products */,
 			);
@@ -74,6 +91,7 @@
 			children = (
 				B1A9E00000000000000000F1 /* Binge.app */,
 				B1A9E00000000000000000F2 /* BingeTests.xctest */,
+				B1A9E00000000000000000F4 /* BingeiPad.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -136,6 +154,31 @@
 			productReference = B1A9E00000000000000000F2 /* BingeTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		B1A9E0000000000000000103 /* BingeiPad */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B1A9E0000000000000000404 /* Build configuration list for PBXNativeTarget "BingeiPad" */;
+			buildPhases = (
+				B1A9E0000000000000000224 /* Stamp build number and date */,
+				B1A9E0000000000000000222 /* Sources */,
+				B1A9E0000000000000000221 /* Frameworks */,
+				B1A9E0000000000000000223 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B1A9E00000000000000000E1 /* Binge */,
+				B1A9E00000000000000000E3 /* BingeiPad */,
+			);
+			name = BingeiPad;
+			packageProductDependencies = (
+				B1A9E00000000000000000C2 /* MobileVLCKit */,
+			);
+			productName = Binge;
+			productReference = B1A9E00000000000000000F4 /* BingeiPad.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -152,6 +195,9 @@
 					B1A9E0000000000000000102 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = B1A9E0000000000000000101;
+					};
+					B1A9E0000000000000000103 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -174,6 +220,7 @@
 			targets = (
 				B1A9E0000000000000000101 /* Binge */,
 				B1A9E0000000000000000102 /* BingeTests */,
+				B1A9E0000000000000000103 /* BingeiPad */,
 			);
 		};
 /* End PBXProject section */
@@ -193,10 +240,38 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B1A9E0000000000000000223 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		B1A9E0000000000000000204 /* Stamp build number and date */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp build number and date";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/BuildInfo.generated.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/scripts/stamp-build.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		B1A9E0000000000000000224 /* Stamp build number and date */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -232,6 +307,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B1A9E0000000000000000222 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B1A9E00000000000000000A3 /* BuildInfo.generated.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -402,6 +485,76 @@
 			};
 			name = Release;
 		};
+		B1A9E0000000000000000307 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Binge;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Personal use. Playback by VLCKit (LGPL).";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jonpike.binge;
+				PRODUCT_NAME = Binge;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		B1A9E0000000000000000308 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Binge;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Personal use. Playback by VLCKit (LGPL).";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jonpike.binge;
+				PRODUCT_NAME = Binge;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -432,6 +585,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		B1A9E0000000000000000404 /* Build configuration list for PBXNativeTarget "BingeiPad" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B1A9E0000000000000000307 /* Debug */,
+				B1A9E0000000000000000308 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -445,6 +607,10 @@
 		B1A9E00000000000000000C1 /* VLCKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = VLCKit;
+		};
+		B1A9E00000000000000000C2 /* MobileVLCKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MobileVLCKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

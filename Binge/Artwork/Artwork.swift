@@ -22,7 +22,11 @@
 //  error sheet: artwork is never worth interrupting you for.
 //
 
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import Foundation
 import Observation
 import SwiftData
@@ -30,7 +34,7 @@ import SwiftData
 /// A picture and where it came from. Frame-grab posters get the show's name
 /// on top, because a random frame doesn't say which show it is.
 struct ArtworkImage {
-    let image: NSImage
+    let image: PlatformImage
     let source: ArtworkCache.Source
 }
 
@@ -228,7 +232,7 @@ final class Artwork {
             do {
                 let data = try await tmdb()
                 tmdbWorked()
-                if let data, let image = NSImage(data: data) {
+                if let data, let image = PlatformImage(data: data) {
                     await write(data, kind, id: id, source: .tmdb)
                     return ArtworkImage(image: image, source: .tmdb)
                 }
@@ -240,7 +244,7 @@ final class Artwork {
         }
 
         if let saved = await read(kind, id: id, source: .frame) { return saved }
-        if let data = await frame(), let image = NSImage(data: data) {
+        if let data = await frame(), let image = PlatformImage(data: data) {
             await write(data, kind, id: id, source: .frame)
             return ArtworkImage(image: image, source: .frame)
         }
@@ -250,7 +254,7 @@ final class Artwork {
     private func read(_ kind: ArtworkCache.Kind, id: String, source: ArtworkCache.Source) async -> ArtworkImage? {
         let cache = cache
         guard let data = await Task.detached(operation: { cache.read(kind, id: id, source: source) }).value,
-              let image = NSImage(data: data) else { return nil }
+              let image = PlatformImage(data: data) else { return nil }
         return ArtworkImage(image: image, source: source)
     }
 

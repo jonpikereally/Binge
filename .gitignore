@@ -4,9 +4,13 @@ xcuserdata/
 DerivedData/
 build/
 
-# VLCKit binary: ~200 MB, re-downloaded by scripts/fetch-vlckit.sh
+# VLCKit binaries, re-downloaded by scripts/fetch-vlckit.sh
+# VLCKit (the Mac app's VLC): ~200 MB
 Packages/VLCKit/VLCKit.xcframework/
 Packages/VLCKit/.vlckit-version
+# MobileVLCKit (the iPad app's VLC): ~1 GB, also from fetch-vlckit.sh
+Packages/VLCKit/MobileVLCKit.xcframework/
+Packages/VLCKit/.mobilevlckit-version
 Packages/VLCKit/VLCKit-LICENSE.txt
 Packages/VLCKit/.swiftpm/
 Packages/VLCKit/.build/

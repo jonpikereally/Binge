@@ -1,3 +1,5 @@
+// Mac only: the iPad app (BingeiPad/) leaves this file out.
+#if os(macOS)
 //
 //  BingeApp.swift
 //  Binge
@@ -105,3 +107,4 @@ struct BingeApp: App {
         }
     }
 }
+#endif

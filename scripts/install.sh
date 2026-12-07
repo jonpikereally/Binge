@@ -23,7 +23,7 @@ fail() {
 }
 
 # VLCKit isn't in git; fetch it the first time.
-if [[ ! -d Packages/VLCKit/VLCKit.xcframework ]]; then
+if [[ ! -d Packages/VLCKit/VLCKit.xcframework || ! -d Packages/VLCKit/MobileVLCKit.xcframework ]]; then
   ./scripts/fetch-vlckit.sh || exit 1
 fi
 

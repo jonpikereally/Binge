@@ -6,20 +6,46 @@
 //  Every piece of text has a tooltip pointing at the Error List.
 //
 
-import AppKit
 import SwiftUI
 
 struct ErrorSheet: View {
     let error: BingeError
 
     @Environment(ErrorCenter.self) private var errors
+    #if os(macOS)
     @Environment(\.openWindow) private var openWindow
+    #else
+    @State private var showsList = false
+    #endif
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
 
     var body: some View {
         let tip = ErrorHelp.tooltip(for: error.code)
 
+        #if os(macOS)
+        content(tip: tip)
+            .frame(width: 480)
+        #else
+        ScrollView {
+            content(tip: tip)
+        }
+        .sheet(isPresented: $showsList) {
+            NavigationStack {
+                ErrorListView()
+                    .navigationTitle("Binge Error List")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showsList = false }
+                        }
+                    }
+            }
+        }
+        #endif
+    }
+
+    private func content(tip: String) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -72,17 +98,19 @@ struct ErrorSheet: View {
             HStack {
                 Button("Open Error List") {
                     errors.highlightedCode = error.code
+                    #if os(macOS)
                     openWindow(id: WindowID.errorList)
+                    #else
+                    showsList = true
+                    #endif
                 }
                 .help("Opens Help → Binge Error List at \(error.code.rawValue).")
 
                 Button(copied ? "Copied" : "Copy Error Details") {
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    pasteboard.setString(error.copyableDetails, forType: .string)
+                    Clipboard.copy(error.copyableDetails)
                     copied = true
                 }
-                .help("Copies the code, details, app version and macOS version, ready to paste into an AI assistant.")
+                .help("Copies the code, details, app version and \(Platform.systemName) version, ready to paste into an AI assistant.")
 
                 Spacer()
 
@@ -92,6 +120,5 @@ struct ErrorSheet: View {
             .padding(.top, 4)
         }
         .padding(20)
-        .frame(width: 480)
     }
 }

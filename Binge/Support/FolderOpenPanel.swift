@@ -1,3 +1,5 @@
+// Mac only: the iPad app (BingeiPad/) leaves this file out.
+#if os(macOS)
 //
 //  FolderOpenPanel.swift
 //  Binge
@@ -22,3 +24,4 @@ enum FolderOpenPanel {
         return panel.runModal() == .OK ? panel.url : nil
     }
 }
+#endif

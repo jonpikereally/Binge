@@ -55,7 +55,7 @@ if [[ -z "$NOTES" && -f RELEASE_NOTES.txt ]]; then NOTES="$(<RELEASE_NOTES.txt)"
 [[ -n "$NOTES" ]] || fail BG-811 "No release notes. Write what's new in RELEASE_NOTES.txt (or pass UPDATE_NOTES=\"…\")."
 
 # ---- Build --------------------------------------------------------------------
-if [[ ! -d Packages/VLCKit/VLCKit.xcframework ]]; then
+if [[ ! -d Packages/VLCKit/VLCKit.xcframework || ! -d Packages/VLCKit/MobileVLCKit.xcframework ]]; then
   ./scripts/fetch-vlckit.sh || exit 1
 fi
 WORK="${TMPDIR:-/tmp}/binge-release"

@@ -11,7 +11,11 @@
 //
 
 import Foundation
+#if os(macOS)
 import VLCKit
+#else
+import MobileVLCKit
+#endif
 
 /// Something that can grab a frame as a JPEG. Tests use a fake.
 @MainActor

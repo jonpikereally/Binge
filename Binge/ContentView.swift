@@ -4,7 +4,8 @@
 //
 //  The main window: the library browser, or the player while something is
 //  playing. Drop a video on the window (or open one with Binge) to play it;
-//  drop or open a folder to add it to the library.
+//  drop or open a folder to add it to the library. On the iPad, Settings
+//  opens over this as a sheet (SettingsButton).
 //
 
 import SwiftUI
@@ -18,14 +19,26 @@ struct ContentView: View {
     /// Where you are in the library browser. Kept here, outside the browser,
     /// so you come back to the same show after watching an episode.
     @State private var libraryPath: [LibraryRoute] = []
+    #if os(iOS)
+    @Environment(SettingsSheet.self) private var settingsSheet
+    #endif
 
     var body: some View {
         @Bindable var errors = errors
 
         Group {
             if player.hasMedia {
+                #if os(macOS)
                 PlayerView()
                     .navigationTitle(player.title)
+                #else
+                // The stack gives the player its Back button.
+                NavigationStack {
+                    PlayerView()
+                        .navigationTitle(player.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+                #endif
             } else {
                 LibraryView(path: $libraryPath)
             }
@@ -40,9 +53,19 @@ struct ContentView: View {
             // icon, or `open -a Binge episode.mkv`.
             openOrAdd(url)
         }
+        #if os(macOS)
         .sheet(item: $errors.current) { error in
             ErrorSheet(error: error)
         }
+        #else
+        // While Settings is open it shows errors itself: only one sheet can be up.
+        .sheet(item: settingsSheet.isShown ? .constant(nil) : $errors.current) { error in
+            ErrorSheet(error: error)
+        }
+        .sheet(isPresented: Bindable(settingsSheet).isShown) {
+            SettingsSheetContent()
+        }
+        #endif
         .task {
             await library.scanOnLaunch()
         }

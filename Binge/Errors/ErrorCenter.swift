@@ -34,8 +34,8 @@ struct BingeError: Identifiable, Error, Sendable {
         When: \(date.formatted(.iso8601))
         App: \(AppInfo.summary)
         Playback engine: VLCKit \(AppInfo.vlcKitVersion), libVLC \(AppInfo.libVLCVersion)
-        macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
-        Full list of codes: \(ErrorHelp.publicListURL.absoluteString) (plain text for AI assistants: \(ErrorHelp.plainTextListURL.absoluteString)), or Help → Binge Error List in the app
+        \(Platform.systemName): \(ProcessInfo.processInfo.operatingSystemVersionString)
+        Full list of codes: \(ErrorHelp.publicListURL.absoluteString) (plain text for AI assistants: \(ErrorHelp.plainTextListURL.absoluteString)), or Help → Binge Error List in the app (Settings → Help on the iPad)
         """
     }
 }

@@ -7,7 +7,6 @@
 //  first-run welcome and the pieces several library screens share.
 //
 
-import AppKit
 import SwiftData
 import SwiftUI
 
@@ -51,20 +50,29 @@ private struct WelcomeView: View {
         ContentUnavailableView {
             Label("Add your TV shows", systemImage: "play.tv")
         } description: {
-            Text("Choose a folder of shows on this Mac or your NAS. Binge sorts the files into shows, seasons and episodes using their folder and file names.")
+            Text("Choose a folder of shows on this \(Platform.deviceName) or your NAS. Binge sorts the files into shows, seasons and episodes using their folder and file names.")
         } actions: {
-            Button("Add Folder…") {
-                guard let url = FolderOpenPanel.chooseFolder() else { return }
+            AddFolderButton { url in
                 Task { await library.addFolder(url) }
+            } label: {
+                Text("Add Folder…")
             }
             .controlSize(.large)
             .keyboardShortcut(.defaultAction)
-            Button("Play a single video instead…") {
-                if let url = VideoOpenPanel.chooseVideo() { player.open(url) }
+            #if os(iOS)
+            .buttonStyle(.borderedProminent)
+            #endif
+            OpenVideoButton { url in
+                player.open(url)
+            } label: {
+                Text("Play a single video instead…")
             }
-            .buttonStyle(.link)
+            .linkButtonStyle()
         }
         .navigationTitle(AppInfo.name)
+        #if os(iOS)
+        .toolbar { SettingsButton() }
+        #endif
     }
 }
 
@@ -89,13 +97,16 @@ struct LibraryToolbar: ToolbarContent {
             .help("Rescan your library folders (⌘R)")
             .disabled(library.isScanning)
 
-            Button {
-                guard let url = FolderOpenPanel.chooseFolder() else { return }
+            AddFolderButton { url in
                 Task { await library.addFolder(url) }
             } label: {
                 Label("Add Folder", systemImage: "folder.badge.plus")
             }
             .help("Add a folder of TV shows (⇧⌘O)")
+
+            #if os(iOS)
+            SettingsButton()
+            #endif
         }
     }
 }
@@ -134,10 +145,12 @@ struct FolderProblemRow: View {
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
+                #if os(macOS)
                 if case .offline = status, folder.remountURL != nil {
                     Button("Connect") { library.connect(folder) }
                         .help("Ask Finder to mount the NAS share this folder is on.")
                 }
+                #endif
                 Button("Details") {
                     errors.report(code, detail: details(for: status))
                 }
@@ -154,6 +167,7 @@ struct FolderProblemRow: View {
         case .offline: "“\(folder.name)” isn't connected"
         case .notReadable: "Binge isn't allowed to read “\(folder.name)”"
         case .failed: "Couldn't scan “\(folder.name)”"
+        case .accessLost: "Binge can't get into “\(folder.name)” any more"
         case .online(_, let unreadable): "\(unreadable) \(unreadable == 1 ? "file" : "files") in “\(folder.name)” couldn't be read"
         default: ""
         }
@@ -167,6 +181,8 @@ struct FolderProblemRow: View {
             "Its shows are marked unavailable until it's back. Nothing is forgotten."
         case .notReadable:
             "Check Privacy & Security → Files and Folders, or your NAS permissions."
+        case .accessLost:
+            "Add it again in Settings → Library to bring its shows back. Nothing is forgotten."
         case .failed:
             "Some of its shows may be out of date."
         default:

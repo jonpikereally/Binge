@@ -6,7 +6,6 @@
 //  area, searchable, with the code the user came from highlighted.
 //
 
-import AppKit
 import SwiftUI
 
 struct ErrorListView: View {
@@ -49,9 +48,7 @@ struct ErrorListView: View {
             .searchable(text: $search, placement: .toolbar, prompt: "Search codes or words")
             .toolbar {
                 Button(copied ? "Copied" : "Copy Whole List") {
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    pasteboard.setString(ErrorHelp.listAsText, forType: .string)
+                    Clipboard.copy(ErrorHelp.listAsText)
                     copied = true
                 }
                 .help("Copies every code with its meaning and fix as plain text.")
@@ -59,7 +56,9 @@ struct ErrorListView: View {
             .onAppear { scrollToHighlight(proxy) }
             .onChange(of: errors.highlightedCode) { scrollToHighlight(proxy) }
         }
+        #if os(macOS)
         .frame(minWidth: 560, minHeight: 400)
+        #endif
     }
 
     private func scrollToHighlight(_ proxy: ScrollViewProxy) {

@@ -1,3 +1,5 @@
+// Mac only: the iPad app (BingeiPad/) leaves this file out.
+#if os(macOS)
 //
 //  AboutPanel.swift
 //  Binge
@@ -36,3 +38,4 @@ enum AboutPanel {
         NSApp.activate()
     }
 }
+#endif

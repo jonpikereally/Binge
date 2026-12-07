@@ -9,7 +9,9 @@
 //  or show the file in Finder. Each season's header can mark the whole season.
 //
 
+#if os(macOS)
 import AppKit
+#endif
 import SwiftData
 import SwiftUI
 
@@ -164,10 +166,12 @@ struct EpisodeRow: View {
             WatchMenuItems(episode: episode)
             Divider()
             Button("Edit Episode Info…", action: onEdit)
+            #if os(macOS)
             Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([episode.url])
             }
             .disabled(!playable)
+            #endif
         }
     }
 

@@ -8,13 +8,22 @@
 //
 
 import Foundation
+#if os(macOS)
 import VLCKit
+#else
+import MobileVLCKit
+#endif
 
 enum AppInfo {
     static let name = "Binge"
 
     /// The VLCKit release scripts/fetch-vlckit.sh installs. Keep the two in step.
+    /// The iPad uses VideoLAN's iOS build, MobileVLCKit.
+    #if os(macOS)
     static let vlcKitVersion = "3.7.4"
+    #else
+    static let vlcKitVersion = "3.7.5"
+    #endif
 
     /// Marketing version from the target's build settings (MARKETING_VERSION).
     static var version: String {

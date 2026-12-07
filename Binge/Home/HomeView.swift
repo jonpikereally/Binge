@@ -88,7 +88,7 @@ struct HomeView: View {
                     Label("Unsorted: \(unsorted.count) \(unsorted.count == 1 ? "file" : "files") Binge couldn't place",
                           systemImage: "questionmark.folder")
                 }
-                .buttonStyle(.link)
+                .linkButtonStyle()
                 .padding(.horizontal, Self.margin)
                 .help("Give these files a show, season and episode by hand")
                 .homeRow()

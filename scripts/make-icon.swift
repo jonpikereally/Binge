@@ -10,7 +10,9 @@
 //
 //  Drawn like Jon's other apps' icons: an 824 px rounded square on a 1024
 //  canvas with a soft drop shadow. At 32 px and under it's simplified (two
-//  screens, no progress bar) so it still reads in Finder lists.
+//  screens, no progress bar) so it still reads in Finder lists. The iPad
+//  gets one 1024 px picture that fills the whole square with no
+//  transparency, because iPadOS rounds the corners itself.
 //
 
 import CoreGraphics
@@ -55,15 +57,19 @@ func playTriangle(_ ctx: CGContext, centre c: CGPoint, height h: CGFloat) {
 }
 
 /// The icon in 1024-point coordinates; `simple` is the small-size version.
-func drawIcon(_ ctx: CGContext, simple: Bool) {
+/// `square`: a plain square tile with no shadow, for the iPad.
+func drawIcon(_ ctx: CGContext, simple: Bool, square: Bool = false) {
     // The tile: dark, with a drop shadow.
-    let tile = rounded(CGRect(x: 100, y: 100, width: 824, height: 824), 185)
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0, 0, 0, 0.35))
-    ctx.addPath(tile)
-    ctx.setFillColor(rgb(0.05, 0.05, 0.06))
-    ctx.fillPath()
-    ctx.restoreGState()
+    let tileRect = CGRect(x: 100, y: 100, width: 824, height: 824)
+    let tile = square ? CGPath(rect: tileRect, transform: nil) : rounded(tileRect, 185)
+    if !square {
+        ctx.saveGState()
+        ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 28, color: rgb(0, 0, 0, 0.35))
+        ctx.addPath(tile)
+        ctx.setFillColor(rgb(0.05, 0.05, 0.06))
+        ctx.fillPath()
+        ctx.restoreGState()
+    }
 
     ctx.saveGState()
     ctx.addPath(tile)
@@ -108,13 +114,18 @@ func drawIcon(_ ctx: CGContext, simple: Bool) {
     ctx.restoreGState()
 }
 
-func png(pixels: Int) -> Data {
+func png(pixels: Int, fullBleed: Bool = false) -> Data {
     let ctx = CGContext(data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                        bitmapInfo: (fullBleed ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast).rawValue)!
     ctx.interpolationQuality = .high
     ctx.scaleBy(x: CGFloat(pixels) / 1024, y: CGFloat(pixels) / 1024)
-    drawIcon(ctx, simple: pixels <= 32)
+    if fullBleed {
+        // The tile scaled up to fill the square.
+        ctx.scaleBy(x: 1024 / 824, y: 1024 / 824)
+        ctx.translateBy(x: -100, y: -100)
+    }
+    drawIcon(ctx, simple: pixels <= 32, square: fullBleed)
     let data = NSMutableData()
     let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
     CGImageDestinationAddImage(destination, ctx.makeImage()!, nil)
@@ -139,7 +150,10 @@ for slot in slots {
     try png(pixels: slot.size * slot.scale).write(to: folder.appendingPathComponent(name))
     images.append(["filename": name, "idiom": "mac", "scale": "\(slot.scale)x", "size": "\(slot.size)x\(slot.size)"])
 }
+// iPad: one picture; Xcode makes the smaller sizes from it.
+try png(pixels: 1024, fullBleed: true).write(to: folder.appendingPathComponent("icon_ios_1024.png"))
+images.append(["filename": "icon_ios_1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"])
 let contents: [String: Any] = ["images": images, "info": ["author": "xcode", "version": 1]]
 let json = try JSONSerialization.data(withJSONObject: contents, options: [.prettyPrinted, .sortedKeys])
 try json.write(to: folder.appendingPathComponent("Contents.json"))
-print("Wrote \(slots.count) icon sizes to \(folder.path)")
+print("Wrote \(slots.count) Mac icon sizes and the iPad icon to \(folder.path)")

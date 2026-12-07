@@ -64,6 +64,7 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
     case folderOverlaps = "BG-203"
     case scanFailed = "BG-204"
     case filesUnreadable = "BG-205"
+    case folderAccessLost = "BG-206"
 
     // MARK: 3xx Watch progress
     case progressSaveFailed = "BG-301"
@@ -132,6 +133,7 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
         case .folderOverlaps: "That folder is already in your library"
         case .scanFailed: "Couldn't finish scanning a library folder"
         case .filesUnreadable: "Some files couldn't be read"
+        case .folderAccessLost: "The iPad no longer lets Binge into this library folder"
         case .progressSaveFailed: "Couldn't save your watch progress"
         case .tmdbKeyRejected: "TMDB didn't accept your API key"
         case .tmdbUnreachable: "Couldn't reach TMDB"
@@ -193,6 +195,8 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Something went wrong partway through scanning the folder, so some shows in it may be missing or out of date. Details shows the system's message."
         case .filesUnreadable:
             "Binge found these video files but couldn't read their first and last few kilobytes, which it uses to recognise a file after it's renamed or moved. They still play if they're readable later, but progress may not follow them if they're renamed."
+        case .folderAccessLost:
+            "iPadOS only lets Binge into folders you picked in the Files picker, and Binge keeps that permission between launches. This time iPadOS wouldn't give it back, often because the NAS share was removed from the Files app or the folder was renamed or deleted. Its shows stay in your library, marked unavailable, with their progress kept."
         case .progressSaveFailed:
             "Binge couldn't write where you are in an episode, or which episodes you've watched, to its library file. Playback carries on, and Binge keeps trying every few seconds while you watch, but if it quits before a save works you may resume from an earlier point. This message only shows once until a save works again."
         case .tmdbKeyRejected:
@@ -289,6 +293,8 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Check the drive or network connection and click Rescan. If it keeps happening, click Copy Error Details and look at the message."
         case .filesUnreadable:
             "Check your Synology user can read every file in the shared folder (files copied in by another user sometimes can't be read), then click Rescan."
+        case .folderAccessLost:
+            "In the Files app, check the NAS (or drive) is connected and the folder is still there. Then in Binge, open Settings → Library, tap Add Folder… and pick the same folder again. Its shows come back with their progress."
         case .progressSaveFailed:
             "Check your Mac's disk isn't full. If the message comes back after you free up space, quit and reopen Binge; if it still happens, Copy Error Details shows the system's message."
         case .tmdbKeyRejected:
@@ -394,7 +400,7 @@ enum ErrorHelp {
             "**Getting help from an AI assistant:** click **Copy Error Details** on the error, then paste it into your assistant",
             "together with a link to this page (or its plain-text version:",
             "\(plainTextListURL.absoluteString)). The details include the code, what went wrong, and your Binge and",
-            "macOS versions.",
+            "macOS or iPadOS versions.",
             "",
             "Where errors show up:",
             "",
@@ -407,7 +413,7 @@ enum ErrorHelp {
             "  in a download) print their code in Terminal.",
             "- Every error is also logged to `~/Library/Logs/Binge/Binge.log`.",
             "",
-            "The same list is inside Binge: **Help → Binge Error List**.",
+            "The same list is inside Binge: **Help → Binge Error List** on the Mac, **Settings → Help** on the iPad.",
             "",
             "<!-- Generated from Binge/Errors/ErrorCatalog.swift by scripts/release.sh. Don't edit by hand. -->",
         ]

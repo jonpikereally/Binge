@@ -7,7 +7,6 @@
 //  ArtworkViews (TMDB, or a frame from the file).
 //
 
-import AppKit
 import SwiftUI
 
 // MARK: - Episode card

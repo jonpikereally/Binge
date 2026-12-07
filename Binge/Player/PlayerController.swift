@@ -22,9 +22,14 @@
 //  reports it so it can be remembered for the show (see MediaTracks.swift).
 //
 
+#if os(macOS)
 import AppKit
-import Observation
 import VLCKit
+#else
+import MobileVLCKit
+import UIKit
+#endif
+import Observation
 
 /// Where playback is, handed to whoever saves watch progress.
 struct PlaybackSnapshot: Equatable, Sendable {
@@ -104,7 +109,7 @@ final class PlayerController: NSObject {
     // MARK: - VLC objects (not observed)
 
     /// The view VLC draws into. Created once and reused for every file.
-    @ObservationIgnored let videoView: VLCVideoView
+    @ObservationIgnored let videoView: PlatformVideoView
     @ObservationIgnored private let mediaPlayer: VLCMediaPlayer
     @ObservationIgnored private let errors: ErrorCenter
 
@@ -142,10 +147,19 @@ final class PlayerController: NSObject {
 
     init(errors: ErrorCenter) {
         self.errors = errors
+        #if os(macOS)
         let view = VLCVideoView(frame: .zero)
         view.backColor = .black
         self.videoView = view
         self.mediaPlayer = VLCMediaPlayer(videoView: view)
+        #else
+        let view = UIView(frame: .zero)
+        view.backgroundColor = .black
+        self.videoView = view
+        let player = VLCMediaPlayer()
+        player.drawable = view
+        self.mediaPlayer = player
+        #endif
         let savedVolume = UserDefaults.standard.object(forKey: Self.volumeKey) as? Int
         self.volume = min(100, max(0, savedVolume ?? 100))
         super.init()
@@ -153,8 +167,13 @@ final class PlayerController: NSObject {
 
         // Stop VLC cleanly on quit so it lets go of the file, and so the
         // last position gets saved (close() sends a snapshot).
+        #if os(macOS)
+        let quitting = NSApplication.willTerminateNotification
+        #else
+        let quitting = UIApplication.willTerminateNotification
+        #endif
         NotificationCenter.default.addObserver(
-            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+            forName: quitting, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }

@@ -1,3 +1,5 @@
+// Mac only: the iPad app (BingeiPad/) leaves this file out.
+#if os(macOS)
 //
 //  BingeCommands.swift
 //  Binge
@@ -191,3 +193,4 @@ private struct ErrorListMenuItem: View {
         }
     }
 }
+#endif

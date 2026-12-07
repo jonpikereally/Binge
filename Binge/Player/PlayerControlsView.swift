@@ -87,7 +87,9 @@ struct PlayerControlsView: View {
                     Image(systemName: player.currentSubtitleID >= 0 ? "captions.bubble.fill" : "captions.bubble")
                         .accessibilityLabel("Audio and Subtitles")
                 }
+                #if os(macOS)
                 .menuStyle(.borderlessButton)
+                #endif
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help("Audio and subtitles")
@@ -110,10 +112,12 @@ struct PlayerControlsView: View {
                 .frame(width: 110)
                 .help("Volume")
 
+                #if os(macOS)
                 Button(action: onToggleFullScreen) {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                 }
                 .help("Full screen (F)")
+                #endif
             }
             .font(.title2)
             .buttonStyle(.plain)

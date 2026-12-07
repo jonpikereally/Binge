@@ -2,6 +2,7 @@
 
 A personal "Netflix" for TV shows stored as local files (Mac or Synology NAS over SMB),
 built on VLC's playback engine. Native macOS app: Swift + SwiftUI, macOS 15+, Apple silicon only.
+There's an iPad version too (iPadOS 18+), built from the same code: see [Binge on iPad](#binge-on-ipad).
 Personal use; not sandboxed, not notarized. MIT licence (VLCKit itself is LGPL).
 
 ## Get Binge
@@ -32,6 +33,38 @@ Needs a Mac with Apple silicon (M1 or later) and macOS 15 or newer.
 
 Nothing leaves your Mac except artwork lookups (only if you add a TMDB key) and the update check.
 
+## Binge on iPad
+
+The iPad app is the same Binge: the same library, player, Continue Watching, artwork and error codes.
+It keeps its own library and progress, separate from the Mac's.
+
+**Installing it.** iPads only install apps through Apple, so Binge goes on from Xcode on your Mac:
+
+1. On the Mac: Xcode → Settings → Accounts, and sign in with your Apple ID.
+2. On the iPad: Settings → Privacy & Security → Developer Mode → on (the iPad restarts). The option
+   only appears after the iPad has been plugged into a Mac running Xcode once.
+3. Plug the iPad in, open `Binge.xcodeproj`, and pick the **BingeiPad** scheme and your iPad at the top
+   of the window.
+4. Click the **BingeiPad** target → Signing & Capabilities → Team: pick your name.
+5. Press **⌘R**. The first time, the iPad asks you to trust the developer: Settings → General →
+   VPN & Device Management → your Apple ID → Trust.
+
+How long it lasts: with a free Apple ID, 7 days, then press ⌘R again. With a paid Apple Developer
+account ($99 a year), a year. To update, pull the new code and press ⌘R again; your library and
+progress are kept.
+
+**Your NAS.** In the Files app, tap ⋯ → Connect to Server, enter your Synology's address
+(e.g. `smb://192.168.1.20`) and sign in. Then in Binge: Add Folder… → your NAS under Shared → the TV
+shows folder. Binge remembers the folder between launches; if iPadOS ever stops letting it in, the
+folder shows error BG-206 and you add it again (progress is kept).
+
+**What's different from the Mac:**
+- Tap the video to play or pause (Settings → Playback can turn that off). A keyboard on the iPad uses
+  the Mac's keys.
+- Settings is the gear button. Settings → About has the version, build and the error list.
+- No Check for Updates: updates come from Xcode.
+- Binge rescans your folders each time you come back to it, and pauses when you leave it.
+
 ---
 
 The rest of this page is for building Binge from source.
@@ -45,12 +78,15 @@ From the Binge folder:
 open Binge.xcodeproj
 ```
 
-`fetch-vlckit.sh` downloads VideoLAN's official VLCKit build for macOS (about 95 MB),
-checks its SHA-256 and unpacks it into `Packages/VLCKit/`. That framework is not in git,
-and the script tells Dropbox not to sync it. Re-run the script after cloning, or whenever
-its version line changes.
+`fetch-vlckit.sh` downloads VideoLAN's official VLCKit builds: VLCKit for macOS (about 95 MB)
+and MobileVLCKit for the iPad (about 220 MB, 1 GB unpacked). It checks their SHA-256 and unpacks
+them into `Packages/VLCKit/`. Both are needed to build either app, because Xcode loads the whole
+package. Neither framework is in git, and the script tells Dropbox not to sync them. Re-run the
+script after cloning, or whenever a version line changes.
 
-In Xcode: **⌘R** runs the app, **⌘U** runs the tests.
+In Xcode: the **Binge** scheme is the Mac app (**⌘R** runs it, **⌘U** runs the tests), the
+**BingeiPad** scheme is the iPad app. The tests run on the Mac; nearly all the code they cover is
+shared with the iPad.
 
 ## Installing your everyday copy
 
@@ -123,10 +159,13 @@ Binge/
   Progress/   ProgressRules (watched threshold, resume point), WatchProgress, progress views
   Settings/   Settings window (Library folders, Playback, Artwork)
   Errors/     ErrorCatalog.swift (every BG- code), error sheet, Error List window, log
-  Support/    small helpers (time formatting, open panels)
+  Support/    small helpers: time formatting, open panels and pickers, Platform (Mac/iPad
+              differences), FolderAccess (the iPad's saved folder permissions)
+BingeiPad/    the iPad app's own files: its entry point, the Settings sheet, Settings → About.
+              Everything else comes from Binge/; Mac-only files there are wrapped in #if os(macOS)
 BingeTests/   Swift Testing tests + Fixtures/ (tiny sample MKV, one with extra audio and
               subtitle tracks, and a corrupt one)
-Packages/VLCKit/  local package; VLCKit.xcframework is fetched, not committed
+Packages/VLCKit/  local package; VLCKit.xcframework and MobileVLCKit.xcframework are fetched, not committed
 scripts/      fetch-vlckit.sh, install.sh, release.sh, stamp-build.sh,
               tmdb-stand-in.py (a fake TMDB for trying artwork), make-icon.swift (draws the app icon)
 updates/      latest.json, the update feed every installed copy reads
@@ -134,7 +173,7 @@ ERRORS.md     the public error list, generated from ErrorCatalog.swift by releas
 ```
 
 The app icon (a stack of episodes, the front one playing) is drawn in code by `scripts/make-icon.swift`,
-which writes every size into `Assets.xcassets/AppIcon.appiconset`:
+which writes every Mac size, plus the iPad's single 1024 px square, into `Assets.xcassets/AppIcon.appiconset`:
 
 ```bash
 swiftc -o /tmp/make-icon scripts/make-icon.swift && /tmp/make-icon Binge/Assets.xcassets/AppIcon.appiconset
