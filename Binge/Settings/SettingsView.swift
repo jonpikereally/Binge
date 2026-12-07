@@ -5,6 +5,7 @@
 //  Binge → Settings… (⌘,).
 //    Library   the folders Binge scans
 //    Playback  when an episode counts as watched, and autoplaying the next one
+//    Artwork   the TMDB key and the artwork cache (ArtworkSettingsView.swift)
 //
 
 import SwiftData
@@ -17,8 +18,10 @@ struct SettingsView: View {
                 .tabItem { Label("Library", systemImage: "folder") }
             PlaybackSettingsView()
                 .tabItem { Label("Playback", systemImage: "play.rectangle") }
+            ArtworkSettingsView()
+                .tabItem { Label("Artwork", systemImage: "photo.on.rectangle") }
         }
-        .frame(width: 600, height: 400)
+        .frame(width: 600, height: 540)
     }
 }
 

@@ -39,15 +39,17 @@ Binge/
   Player/     PlayerController (wraps VLCMediaPlayer), video view, controls, keyboard,
               audio/subtitle tracks (MediaTracks), the up-next card (UpNextView)
   Home/       the home screen: HomeRows (what goes in each row), cards, HomeView
+  Artwork/    Artwork (where each picture comes from), TMDB client and matcher, FrameGrabber,
+              ArtworkCache, the Keychain store, poster/still views
   Library/    SwiftData models, EpisodeParser, LibraryScanner, Library, library screens
   Progress/   ProgressRules (watched threshold, resume point), WatchProgress, progress views
-  Settings/   Settings window (Library folders, Playback)
+  Settings/   Settings window (Library folders, Playback, Artwork)
   Errors/     ErrorCatalog.swift (every BG- code), error sheet, Error List window, log
   Support/    small helpers (time formatting, open panels)
 BingeTests/   Swift Testing tests + Fixtures/ (tiny sample MKV, one with extra audio and
               subtitle tracks, and a corrupt one)
 Packages/VLCKit/  local package; VLCKit.xcframework is fetched, not committed
-scripts/      fetch-vlckit.sh, stamp-build.sh
+scripts/      fetch-vlckit.sh, stamp-build.sh, tmdb-stand-in.py (a fake TMDB for trying artwork)
 ```
 
 ## The library
@@ -77,8 +79,8 @@ open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
 - **Next Up:** for each show you've started, the first unwatched episode after the furthest one
   you've watched (rewatching an early episode doesn't send you back). Specials don't count. A show
   drops out when that episode is already in Continue Watching or you're caught up.
-- **All Shows:** a poster grid, A–Z ignoring "The". Posters are coloured tiles until artwork
-  (milestone 6). Each show's page has a Play / Resume button for the right episode.
+- **All Shows:** a poster grid, A–Z ignoring "The". Each show's page has a Play / Resume button
+  for the right episode.
 - The rules live in `HomeRows.swift`, with examples in `HomeRowsTests`. Right-click a card for the
   watched marks and Go to Show.
 
@@ -96,6 +98,38 @@ open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
   10s", with Play Now and Cancel). Specials lead only to specials. Turn off Settings → Playback →
   "Play the next episode automatically" to have the card wait for you instead. The ⏭ button in the
   controls and Playback → Next Episode skip straight to it.
+
+## Artwork
+
+- **Where pictures come from:** with a TMDB key (Settings → Artwork), posters and episode stills
+  come from TMDB. Without one, for shows TMDB doesn't have, and while it's offline, Binge grabs a
+  frame from the file instead: a third of the way into the first episode for a poster (with the
+  show's name over it), a fifth of the way in for a still. Coloured tiles show until a picture is
+  ready. `Artwork.swift` has the order of steps.
+- **The key:** either the API Key or the API Read Access Token from themoviedb.org → Settings → API.
+  Save Key checks it with TMDB first, then keeps it in your login keychain ("Binge TMDB key").
+  Because Binge is signed to run locally, macOS asks once after each new build before Binge can
+  read it: click Always Allow. It's only read when artwork is needed, never just for opening Settings.
+- **Picking the show:** the folder's year and country decide between shows with the same name
+  ("Doctor Who (2005)", "The Office (US)"). A show whose name doesn't match is left on frames rather
+  than given a wrong poster. `TMDBMatcher` (in `TMDB.swift`) has the rules; `TMDBMatcherTests` checks them.
+- **Saved on disk:** `~/Library/Caches/Binge/Artwork`, so each picture is fetched or grabbed once.
+  Settings → Artwork → Refresh All Artwork forgets everything, including which TMDB show each
+  folder matched. Removing the key keeps what TMDB already gave.
+- **Problems** (BG-501 to 504, 601, 602) show in Settings → Artwork (with a Details button) and the
+  log, never as a pop-up; frames are used meanwhile and TMDB is tried again after 5 minutes.
+- **Trying it without a real key:** `scripts/tmdb-stand-in.py` is a stand-in TMDB server that knows
+  Doctor Who, Severance and The Office. Run it in one Terminal window, then start Binge pointed at it
+  from another. The key given with `-TMDBTestKey` is kept in memory only and only ever sent to the
+  stand-in, never to TMDB or your Keychain:
+
+```bash
+python3 scripts/tmdb-stand-in.py
+```
+
+```bash
+open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store -TMDBTestServer http://127.0.0.1:8799 -TMDBTestKey binge-test-key-0000
+```
 
 ## Watch progress
 
@@ -154,4 +188,4 @@ Binge → About Binge shows all three. Before the first commit it shows build 0.
 3. ✅ Progress tracking + resume
 4. ✅ Home screen rows
 5. ✅ Player polish + autoplay next
-6. Artwork (TMDB + frame grabs)
+6. ✅ Artwork (TMDB + frame grabs)

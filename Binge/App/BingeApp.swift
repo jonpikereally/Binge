@@ -3,8 +3,8 @@
 //  Binge
 //
 //  App entry point. Creates the long-lived objects (the error centre, the
-//  library database, the library, the player and watch progress) and
-//  declares the windows: the main window, the Error List and Settings.
+//  library database, the library, the player, watch progress and artwork)
+//  and declares the windows: the main window, the Error List and Settings.
 //
 
 import SwiftData
@@ -22,6 +22,7 @@ struct BingeApp: App {
     @State private var player: PlayerController
     @State private var library: Library
     @State private var watch: WatchProgress
+    @State private var artwork: Artwork
     private let container: ModelContainer
 
     init() {
@@ -36,6 +37,26 @@ struct BingeApp: App {
         _player = State(initialValue: player)
         _library = State(initialValue: library)
         _watch = State(initialValue: watch)
+        _artwork = State(initialValue: Self.makeArtwork(library: library, errors: errors))
+    }
+
+    /// While tests run, artwork never touches the Keychain or the real cache.
+    /// For checking artwork on screen against a stand-in TMDB, launch with
+    /// `-TMDBTestServer <url> -TMDBTestKey <key>`: the key is kept in memory
+    /// only, and only ever sent to that server, never to the real TMDB.
+    private static func makeArtwork(library: Library, errors: ErrorCenter) -> Artwork {
+        if AppInfo.isRunningTests {
+            let cache = ArtworkCache(root: URL.temporaryDirectory.appending(path: "BingeTestArtwork-\(UUID().uuidString)"))
+            return Artwork(library: library, errors: errors, cache: cache, secrets: MemorySecretStore(), frames: FrameGrabber())
+        }
+        let secrets: SecretStore
+        if TMDBEndpoints.current != .live, let testKey = UserDefaults.standard.string(forKey: "TMDBTestKey") {
+            secrets = MemorySecretStore(testKey)
+        } else {
+            secrets = KeychainSecretStore.forThisLibrary
+        }
+        return Artwork(library: library, errors: errors, cache: ArtworkCache(root: ArtworkCache.defaultRoot),
+                       secrets: secrets, frames: FrameGrabber())
     }
 
     var body: some Scene {
@@ -45,6 +66,7 @@ struct BingeApp: App {
                 .environment(player)
                 .environment(library)
                 .environment(watch)
+                .environment(artwork)
                 .modelContainer(container)
                 .frame(minWidth: 640, minHeight: 360)
         }
@@ -63,6 +85,7 @@ struct BingeApp: App {
             SettingsView()
                 .environment(errors)
                 .environment(library)
+                .environment(artwork)
                 .modelContainer(container)
         }
     }

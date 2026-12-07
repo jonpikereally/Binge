@@ -64,6 +64,16 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
     // MARK: 3xx Watch progress
     case progressSaveFailed = "BG-301"
 
+    // MARK: 5xx Artwork and TMDB
+    case tmdbKeyRejected = "BG-501"
+    case tmdbUnreachable = "BG-502"
+    case tmdbUnexpectedReply = "BG-503"
+    case artworkSaveFailed = "BG-504"
+
+    // MARK: 6xx Settings and Keychain
+    case keychainSaveFailed = "BG-601"
+    case keychainReadFailed = "BG-602"
+
     // MARK: 8xx Setup scripts (printed in Terminal, never shown in the app)
     case vlckitDownloadFailed = "BG-801"
     case vlckitChecksumMismatch = "BG-802"
@@ -95,6 +105,12 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
         case .scanFailed: "Couldn't finish scanning a library folder"
         case .filesUnreadable: "Some files couldn't be read"
         case .progressSaveFailed: "Couldn't save your watch progress"
+        case .tmdbKeyRejected: "TMDB didn't accept your API key"
+        case .tmdbUnreachable: "Couldn't reach TMDB"
+        case .tmdbUnexpectedReply: "TMDB sent a reply Binge didn't understand"
+        case .artworkSaveFailed: "Couldn't save artwork"
+        case .keychainSaveFailed: "Couldn't save your TMDB key in the Keychain"
+        case .keychainReadFailed: "Couldn't read your TMDB key from the Keychain"
         case .vlckitDownloadFailed: "Couldn't download VLCKit"
         case .vlckitChecksumMismatch: "The VLCKit download didn't match"
         case .vlckitUnpackFailed: "Couldn't unpack VLCKit"
@@ -129,6 +145,18 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Binge found these video files but couldn't read their first and last few kilobytes, which it uses to recognise a file after it's renamed or moved. They still play if they're readable later, but progress may not follow them if they're renamed."
         case .progressSaveFailed:
             "Binge couldn't write where you are in an episode, or which episodes you've watched, to its library file. Playback carries on, and Binge keeps trying every few seconds while you watch, but if it quits before a save works you may resume from an earlier point. This message only shows once until a save works again."
+        case .tmdbKeyRejected:
+            "TMDB (The Movie Database, where Binge gets posters and episode stills) said the key in Settings → Artwork isn't valid. It may be mistyped, cut short when pasted, or revoked. Until it's fixed, Binge shows frames from your video files instead."
+        case .tmdbUnreachable:
+            "Binge couldn't connect to TMDB: the Mac is offline, TMDB is down, or a firewall, VPN or DNS filter is blocking api.themoviedb.org. Binge shows frames from your video files meanwhile and tries TMDB again a few minutes later."
+        case .tmdbUnexpectedReply:
+            "TMDB answered, but not with what Binge expected: usually \"too many requests\" (HTTP 429) or a temporary server error (HTTP 5xx). Binge shows frames from your video files meanwhile and tries TMDB again a few minutes later."
+        case .artworkSaveFailed:
+            "Binge got a poster, still or frame but couldn't save it in its artwork folder (~/Library/Caches/Binge/Artwork). The picture still shows, but Binge will have to fetch it again next time."
+        case .keychainSaveFailed:
+            "macOS wouldn't let Binge store the key in your login keychain, so it wasn't saved. Usually the keychain is locked, or the request was denied."
+        case .keychainReadFailed:
+            "Binge has a TMDB key in your Keychain but macOS didn't let it read the key, usually because Deny was clicked when macOS asked. (Because Binge isn't signed with a developer certificate, macOS asks again after each new build.) Binge shows frames from your video files until it can read the key."
         case .vlckitDownloadFailed:
             "scripts/fetch-vlckit.sh couldn't download the VLCKit playback engine from download.videolan.org."
         case .vlckitChecksumMismatch:
@@ -169,6 +197,18 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Check your Synology user can read every file in the shared folder (files copied in by another user sometimes can't be read), then click Rescan."
         case .progressSaveFailed:
             "Check your Mac's disk isn't full. If the message comes back after you free up space, quit and reopen Binge; if it still happens, Copy Error Details shows the system's message."
+        case .tmdbKeyRejected:
+            "On themoviedb.org, open Settings → API and copy either the API Key or the API Read Access Token (both work). Paste it into Binge → Settings → Artwork and click Save Key."
+        case .tmdbUnreachable:
+            "Check the Mac is online and that themoviedb.org opens in a browser. Nothing else to do: Binge tries again by itself, or click Refresh All Artwork in Settings → Artwork."
+        case .tmdbUnexpectedReply:
+            "Wait a few minutes; Binge tries again by itself. If it keeps happening, Copy Error Details shows TMDB's reply."
+        case .artworkSaveFailed:
+            "Check your Mac's disk isn't full, then click Refresh All Artwork in Settings → Artwork."
+        case .keychainSaveFailed:
+            "Open Keychain Access and make sure the login keychain is unlocked, then click Save Key again. Copy Error Details shows macOS's reason."
+        case .keychainReadFailed:
+            "Quit and reopen Binge, and when macOS asks whether Binge may use \"Binge TMDB key\", click Always Allow. Or paste the key into Settings → Artwork again and click Save Key."
         case .vlckitDownloadFailed:
             "Check your internet connection and run scripts/fetch-vlckit.sh again. If VideoLAN moved the file, the URL at the top of the script needs updating."
         case .vlckitChecksumMismatch:

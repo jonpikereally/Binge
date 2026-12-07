@@ -63,6 +63,17 @@ final class ErrorCenter {
     func report(_ code: ErrorCode, detail: String = "") {
         report(BingeError(code, detail: detail))
     }
+
+    /// Writes an error to the log without showing it, for problems shown
+    /// somewhere quieter (artwork problems appear in Settings → Artwork).
+    func log(_ error: BingeError) {
+        if writesLog { ErrorLog.write(error) }
+    }
+
+    /// Opens the error sheet for an error that's already logged (a Details button).
+    func show(_ error: BingeError) {
+        current = error
+    }
 }
 
 /// Appends one line per error to ~/Library/Logs/Binge/Binge.log (viewable in Console.app).

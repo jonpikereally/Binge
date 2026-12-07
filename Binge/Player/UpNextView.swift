@@ -58,7 +58,7 @@ private struct UpNextCard: View {
                 .monospacedDigit()
                 .contentTransition(.numericText(countsDown: true))
             HStack(spacing: 10) {
-                ArtworkPlaceholder(title: next.show?.title ?? "", seed: next.show?.key ?? "", titleFont: .caption2)
+                EpisodeStill(episode: next, titleFont: .caption2)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .frame(width: 96)
                     .clipShape(RoundedRectangle(cornerRadius: 5))

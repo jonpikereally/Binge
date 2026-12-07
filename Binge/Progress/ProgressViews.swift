@@ -27,10 +27,17 @@ struct ResumeProgressLine: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            ProgressView(value: episode.progressFraction)
-                .progressViewStyle(.linear)
-                .controlSize(.small)
-                .frame(width: barWidth)
+            // Drawn rather than a ProgressView: an AppKit control inside a
+            // button (episode rows are buttons) hides the whole row from
+            // accessibility.
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.quaternary)
+                    Capsule().fill(Color.accentColor)
+                        .frame(width: geometry.size.width * episode.progressFraction)
+                }
+            }
+            .frame(width: barWidth, height: 4)
             Text(episode.timeLeftText)
                 .font(.caption)
                 .foregroundStyle(.secondary)

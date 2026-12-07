@@ -55,6 +55,13 @@ final class Show {
     var preferredAudioTrack: String?
     var preferredSubtitleTrack: String?
 
+    /// The show on TMDB (see Artwork), its poster's path there, and when
+    /// Binge last searched. Searched with no match: tmdbID nil, date set.
+    /// Settings → Artwork → Refresh All Artwork clears all three.
+    var tmdbID: Int?
+    var tmdbPosterPath: String?
+    var tmdbSearchedAt: Date?
+
     @Relationship(deleteRule: .nullify, inverse: \Episode.show)
     var episodes: [Episode] = []
 
@@ -212,6 +219,11 @@ enum LibraryDatabase {
     /// ~/Library/Application Support/Binge/Library.store, unless Binge was
     /// started with `--args -LibraryStorePath /some/file.store` to try things
     /// out on a separate library without touching the real one.
+    /// True when Binge was started with `-LibraryStorePath`: a test library.
+    nonisolated static var usesCustomStore: Bool {
+        !(UserDefaults.standard.string(forKey: "LibraryStorePath") ?? "").isEmpty
+    }
+
     static var storeURL: URL {
         if let override = UserDefaults.standard.string(forKey: "LibraryStorePath"), !override.isEmpty {
             return URL(fileURLWithPath: override)

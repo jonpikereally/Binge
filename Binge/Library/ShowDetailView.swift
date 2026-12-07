@@ -72,7 +72,7 @@ private struct ShowHeader: View {
         let episodes = show.presentEpisodes
         let watched = episodes.filter(\.isWatched).count
         HStack(alignment: .center, spacing: 18) {
-            ArtworkPlaceholder(title: show.title, seed: show.key, titleFont: .caption)
+            ShowPoster(show: show, titleFont: .caption)
                 .aspectRatio(2 / 3, contentMode: .fit)
                 .frame(width: 84)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -123,6 +123,10 @@ struct EpisodeRow: View {
                     .font(.body.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .frame(minWidth: 34, alignment: .trailing)
+                EpisodeStill(episode: episode, titleFont: .caption2)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .frame(width: 112)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(episode.title ?? "Episode \(numberText)")
                     Text(episode.fileName)

@@ -3,52 +3,12 @@
 //  Binge
 //
 //  The cards on the home screen: an episode card for Continue Watching and
-//  Next Up, and a poster card for the All Shows grid. Until artwork arrives
-//  (milestone 6) each show gets a coloured tile with its name, the colour
-//  worked out from the show's name so it's the same every time.
+//  Next Up, and a poster card for the All Shows grid. Pictures come from
+//  ArtworkViews (TMDB, or a frame from the file).
 //
 
 import AppKit
 import SwiftUI
-
-// MARK: - Placeholder artwork
-
-/// A coloured tile standing in for a show's poster or an episode still.
-struct ArtworkPlaceholder: View {
-    let title: String
-    /// Used to pick the colour; the show's key, so each show keeps its colour.
-    let seed: String
-    var titleFont: Font = .title3
-
-    var body: some View {
-        let hue = Self.hue(for: seed)
-        LinearGradient(
-            colors: [Color(hue: hue, saturation: 0.55, brightness: 0.55),
-                     Color(hue: (hue + 0.07).truncatingRemainder(dividingBy: 1), saturation: 0.65, brightness: 0.25)],
-            startPoint: .topLeading, endPoint: .bottomTrailing
-        )
-        .overlay {
-            Text(title)
-                .font(titleFont.weight(.bold))
-                .foregroundStyle(.white.opacity(0.92))
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.6)
-                .padding(12)
-                .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-        }
-    }
-
-    /// A hue from 0 to 1 that depends only on the text. (Swift's own
-    /// hashValue changes every launch, so it can't be used here.)
-    static func hue(for seed: String) -> Double {
-        var hash: UInt32 = 2_166_136_261   // FNV-1a
-        for byte in seed.utf8 {
-            hash = (hash ^ UInt32(byte)) &* 16_777_619
-        }
-        return Double(hash % 360) / 360
-    }
-}
 
 // MARK: - Episode card
 
@@ -102,8 +62,7 @@ struct EpisodeCard: View {
     }
 
     private func still(playable: Bool) -> some View {
-        ArtworkPlaceholder(title: episode.show?.title ?? "Unsorted",
-                           seed: episode.show?.key ?? episode.folderPath, titleFont: .headline)
+        EpisodeStill(episode: episode)
             .aspectRatio(16 / 9, contentMode: .fit)
             .overlay(alignment: .topLeading) {
                 Text(episode.seasonEpisodeLabel)
@@ -176,7 +135,7 @@ struct ShowCard: View {
         let playable = episodes.contains { library.isPlayable($0) }
 
         VStack(alignment: .leading, spacing: 6) {
-            ArtworkPlaceholder(title: show.title, seed: show.key)
+            ShowPoster(show: show)
                 .aspectRatio(2 / 3, contentMode: .fit)
                 .overlay(alignment: .topTrailing) {
                     if !playable, let folderPath = episodes.first?.folderPath {
