@@ -2,8 +2,9 @@
 //  ShowDetailView.swift
 //  Binge
 //
-//  One show: its seasons and episodes, with watched marks and progress bars.
-//  Click an episode to play it from where you left off; right-click to play
+//  One show: a header with a Play / Resume button for the right episode (see
+//  HomeRows.playTarget), then its seasons and episodes with watched marks and
+//  progress bars. Click an episode to play it from where you left off; right-click to play
 //  it from the beginning, mark it watched or unwatched, correct its details
 //  or show the file in Finder. Each season's header can mark the whole season.
 //
@@ -26,6 +27,7 @@ struct ShowDetailView: View {
             let seasons = Dictionary(grouping: show.presentEpisodes) { $0.season ?? 0 }
                 .sorted { Self.seasonOrder($0.key, $1.key) }
             List {
+                Section { ShowHeader(show: show) }
                 ForEach(seasons, id: \.key) { season, episodes in
                     let title = season == 0 ? "Specials" : "Season \(season)"
                     Section {
@@ -57,6 +59,49 @@ struct ShowDetailView: View {
         if a == 0 { return false }
         if b == 0 { return true }
         return a < b
+    }
+}
+
+/// The top of a show's page: poster, title, counts and the Play button.
+private struct ShowHeader: View {
+    @Environment(PlayerController.self) private var player
+    @Environment(WatchProgress.self) private var watch
+    let show: Show
+
+    var body: some View {
+        let episodes = show.presentEpisodes
+        let watched = episodes.filter(\.isWatched).count
+        HStack(alignment: .center, spacing: 18) {
+            ArtworkPlaceholder(title: show.title, seed: show.key, titleFont: .caption)
+                .aspectRatio(2 / 3, contentMode: .fit)
+                .frame(width: 84)
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(show.displayTitle)
+                    .font(.title.weight(.bold))
+                Text(watched == 0 ? show.countsText
+                     : watched == episodes.count ? "\(show.countsText) · all watched"
+                     : "\(show.countsText) · \(watched) watched")
+                    .foregroundStyle(.secondary)
+                if let target = HomeRows.playTarget(in: show) {
+                    Button {
+                        watch.play(target, with: player)
+                    } label: {
+                        Label(target.isInProgress ? "Resume \(target.seasonEpisodeLabel)" : "Play \(target.seasonEpisodeLabel)",
+                              systemImage: "play.fill")
+                            .padding(.horizontal, 6)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .padding(.top, 6)
+                    .help(target.isInProgress
+                          ? "Resume \(target.playerTitle) from \(TimeFormat.clock(ms: target.positionMs))"
+                          : "Play \(target.playerTitle)")
+                }
+            }
+            Spacer()
+        }
+        .padding(.vertical, 8)
     }
 }
 

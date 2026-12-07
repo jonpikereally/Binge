@@ -1,0 +1,70 @@
+//
+//  HomeRows.swift
+//  Binge
+//
+//  What goes in the home screen's rows, worked out from the library. Kept
+//  apart from the views so HomeRowsTests can check every rule.
+//
+//  Continue Watching  episodes you're partway through, most recently played first.
+//
+//  Next Up            for each show you've started, the first unwatched episode
+//                     after the furthest one you've watched (in season and
+//                     episode order, so rewatching an early episode doesn't send
+//                     you back). Specials (season 0) are left out: they're
+//                     extras, not the next episode. A show is skipped when that
+//                     episode is already in Continue Watching, or when you're
+//                     caught up. Shows you touched most recently come first.
+//
+//  Only episodes whose files were there at the last scan count. Episodes on
+//  a NAS that's off still appear, marked unavailable.
+//
+
+import Foundation
+
+@MainActor
+enum HomeRows {
+    /// The most cards a row shows.
+    nonisolated static let rowLimit = 20
+
+    /// Episodes you're partway through, most recently played first.
+    static func continueWatching(from episodes: [Episode], limit: Int = rowLimit) -> [Episode] {
+        let inProgress = episodes.filter { !$0.isMissing && $0.isInProgress }
+        let sorted = inProgress.sorted { ($0.lastPlayedAt ?? .distantPast) > ($1.lastPlayedAt ?? .distantPast) }
+        return Array(sorted.prefix(limit))
+    }
+
+    /// The next episode of each show you've started, most recent show first.
+    static func nextUp(from shows: [Show], limit: Int = rowLimit) -> [Episode] {
+        let candidates = shows.compactMap { show -> (episode: Episode, activity: Date)? in
+            guard let next = nextEpisode(in: show) else { return nil }
+            let activity = show.episodes.compactMap(\.lastActivity).max() ?? .distantPast
+            return (next, activity)
+        }
+        let sorted = candidates.sorted { $0.activity > $1.activity }
+        return Array(sorted.prefix(limit).map(\.episode))
+    }
+
+    /// The first unwatched episode after the furthest one you've watched.
+    /// Nil when you haven't watched any of the show, when that episode is in
+    /// progress (it's in Continue Watching), or when you're caught up.
+    static func nextEpisode(in show: Show) -> Episode? {
+        let regular = show.presentEpisodes.filter { ($0.season ?? 0) > 0 }
+        guard let furthest = regular.lastIndex(where: \.isWatched) else { return nil }
+        guard let next = regular[(furthest + 1)...].first(where: { !$0.isWatched }) else { return nil }
+        return next.isInProgress ? nil : next
+    }
+
+    /// What the Play button on a show's page plays: the episode you're
+    /// partway through (the most recent one), else the next one up, else the
+    /// first unwatched episode, else the first episode.
+    static func playTarget(in show: Show) -> Episode? {
+        let present = show.presentEpisodes
+        let partway = present.filter(\.isInProgress)
+        if let resume = partway.max(by: { ($0.lastPlayedAt ?? .distantPast) < ($1.lastPlayedAt ?? .distantPast) }) {
+            return resume
+        }
+        if let next = nextEpisode(in: show) { return next }
+        let regular = present.filter { ($0.season ?? 0) > 0 }
+        return regular.first(where: { !$0.isWatched }) ?? regular.first ?? present.first
+    }
+}

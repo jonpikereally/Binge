@@ -78,6 +78,13 @@ final class Show {
     var presentEpisodes: [Episode] {
         episodes.filter { !$0.isMissing && $0.season != nil }.sorted(by: Episode.airOrder)
     }
+
+    /// "2 seasons · 22 episodes" for the present episodes (specials aren't a season).
+    var countsText: String {
+        let present = presentEpisodes
+        let seasons = Set(present.compactMap(\.season).filter { $0 > 0 }).count
+        return "\(seasons) \(seasons == 1 ? "season" : "seasons") · \(present.count) \(present.count == 1 ? "episode" : "episodes")"
+    }
 }
 
 @Model
@@ -158,18 +165,30 @@ final class Episode {
         return [show.title, seasonEpisodeLabel, title].compactMap { $0 }.joined(separator: " · ")
     }
 
-    /// Partway through: a saved position and a known length.
-    var isInProgress: Bool { positionMs > 0 && durationMs > positionMs }
+    /// Partway through: there's a saved position to resume from. (The length
+    /// can be unknown if VLC never worked it out.)
+    var isInProgress: Bool { positionMs > 0 && (durationMs == 0 || positionMs < durationMs) }
 
-    /// How far through the saved position is, 0…1.
+    /// How far through the saved position is, 0…1 (0 when the length is unknown).
     var progressFraction: Double {
         durationMs > 0 ? min(1, Double(positionMs) / Double(durationMs)) : 0
     }
 
-    /// "12 min left", or "Under a minute left".
+    /// "12 min left", "Under a minute left", or "Partway through" when the length is unknown.
     var timeLeftText: String {
+        guard durationMs > 0 else { return "Partway through" }
         let minutesLeft = (durationMs - positionMs) / 60_000
         return minutesLeft < 1 ? "Under a minute left" : "\(minutesLeft) min left"
+    }
+
+    /// When you last did anything with it: played it or marked it watched.
+    var lastActivity: Date? {
+        switch (lastPlayedAt, watchedAt) {
+        case let (played?, watched?): max(played, watched)
+        case let (played?, nil): played
+        case let (nil, watched?): watched
+        case (nil, nil): nil
+        }
     }
 
     /// Sort order within a show: by season, then episode, then file name.

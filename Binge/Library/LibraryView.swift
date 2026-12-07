@@ -2,9 +2,9 @@
 //  LibraryView.swift
 //  Binge
 //
-//  The library browser in the main window: all shows → one show's seasons
-//  and episodes, plus the Unsorted bucket. (Milestone 4 adds the Netflix-style
-//  home rows in front of this.)
+//  The library browser in the main window: the home screen (HomeView) →
+//  one show's seasons and episodes, plus the Unsorted bucket. Also the
+//  first-run welcome and the pieces several library screens share.
 //
 
 import AppKit
@@ -28,7 +28,7 @@ struct LibraryView: View {
                 if folders.isEmpty {
                     WelcomeView()
                 } else {
-                    ShowListView()
+                    HomeView(path: $path)
                 }
             }
             .navigationDestination(for: LibraryRoute.self) { route in
@@ -65,101 +65,6 @@ private struct WelcomeView: View {
             .buttonStyle(.link)
         }
         .navigationTitle(AppInfo.name)
-    }
-}
-
-// MARK: - All shows
-
-private struct ShowListView: View {
-    @Environment(Library.self) private var library
-    @Query private var shows: [Show]
-    @Query(sort: \LibraryFolder.addedAt) private var folders: [LibraryFolder]
-    @Query(filter: #Predicate<Episode> { $0.season == nil && !$0.isMissing })
-    private var unsorted: [Episode]
-
-    /// Shows with at least one episode file present, A–Z ignoring "The".
-    private var visibleShows: [Show] {
-        shows.filter { !$0.presentEpisodes.isEmpty }
-            .sorted { $0.sortTitle.localizedStandardCompare($1.sortTitle) == .orderedAscending }
-    }
-
-    var body: some View {
-        let visible = visibleShows
-        List {
-            let problems = folders.filter { library.status(of: $0.path).errorCode != nil }
-            if !problems.isEmpty {
-                Section {
-                    ForEach(problems) { FolderProblemRow(folder: $0) }
-                }
-            }
-
-            if !visible.isEmpty {
-                Section("Shows (\(visible.count))") {
-                    ForEach(visible) { show in
-                        NavigationLink(value: LibraryRoute.show(key: show.key)) {
-                            ShowRow(show: show)
-                        }
-                    }
-                }
-            }
-
-            if !unsorted.isEmpty {
-                Section {
-                    NavigationLink(value: LibraryRoute.unsorted) {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Unsorted").font(.headline)
-                                Text("\(unsorted.count) \(unsorted.count == 1 ? "file" : "files") Binge couldn't place")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: "questionmark.folder")
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-            }
-        }
-        .overlay {
-            if visible.isEmpty && unsorted.isEmpty {
-                if library.isScanning {
-                    ProgressView("Scanning your folders…")
-                } else {
-                    ContentUnavailableView("No shows found", systemImage: "tv.slash",
-                                           description: Text("Binge didn't find any video files in your library folders. Check them in Settings → Library, or click Rescan."))
-                }
-            }
-        }
-        .navigationTitle(AppInfo.name)
-        .toolbar { LibraryToolbar() }
-    }
-}
-
-private struct ShowRow: View {
-    @Environment(Library.self) private var library
-    let show: Show
-
-    var body: some View {
-        let episodes = show.presentEpisodes
-        let seasons = Set(episodes.compactMap(\.season).filter { $0 > 0 }).count
-        let watched = episodes.filter(\.isWatched).count
-        let watchedText = watched == 0 ? "" : watched == episodes.count ? " · all watched" : " · \(watched) watched"
-        let playable = episodes.contains { library.isPlayable($0) }
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(show.displayTitle).font(.headline)
-                Text("\(seasons) \(seasons == 1 ? "season" : "seasons") · \(episodes.count) \(episodes.count == 1 ? "episode" : "episodes")\(watchedText)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if !playable, let folderPath = episodes.first?.folderPath {
-                UnavailableBadge(code: library.status(of: folderPath).errorCode ?? .folderOffline)
-            }
-        }
-        .opacity(playable ? 1 : 0.55)
-        .padding(.vertical, 2)
     }
 }
 

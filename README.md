@@ -37,6 +37,7 @@ In Xcode: **⌘R** runs the app, **⌘U** runs the tests.
 Binge/
   App/        entry point, menus, About panel, version/build info
   Player/     PlayerController (wraps VLCMediaPlayer), video view, controls, keyboard
+  Home/       the home screen: HomeRows (what goes in each row), cards, HomeView
   Library/    SwiftData models, EpisodeParser, LibraryScanner, Library, library screens
   Progress/   ProgressRules (watched threshold, resume point), WatchProgress, progress views
   Settings/   Settings window (Library folders, Playback)
@@ -66,6 +67,18 @@ scripts/      fetch-vlckit.sh, stamp-build.sh
 ```bash
 open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
 ```
+
+## Home screen
+
+- **Continue Watching:** episodes you're partway through, most recently played first, with a
+  progress bar. Click to resume.
+- **Next Up:** for each show you've started, the first unwatched episode after the furthest one
+  you've watched (rewatching an early episode doesn't send you back). Specials don't count. A show
+  drops out when that episode is already in Continue Watching or you're caught up.
+- **All Shows:** a poster grid, A–Z ignoring "The". Posters are coloured tiles until artwork
+  (milestone 6). Each show's page has a Play / Resume button for the right episode.
+- The rules live in `HomeRows.swift`, with examples in `HomeRowsTests`. Right-click a card for the
+  watched marks and Go to Show.
 
 ## Watch progress
 
@@ -122,6 +135,6 @@ Binge → About Binge shows all three. Before the first commit it shows build 0.
 1. ✅ Project + VLCKit playing a single file
 2. ✅ Library scanning + filename parsing
 3. ✅ Progress tracking + resume
-4. Home screen rows
+4. ✅ Home screen rows
 5. Player polish + autoplay next
 6. Artwork (TMDB + frame grabs)
