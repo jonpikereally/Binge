@@ -1,1 +1,1 @@
-Binge 1.0: the first release that updates itself. Binge → Check for Updates… installs new versions from GitHub, and Binge checks by itself every few hours. Also new: the app icon, and the error list online (Help → Binge Error List Online).
+New setting: Settings → Playback → "Click the video to play or pause". Turn it off and a click on the video only brings the controls back; double-click is still full screen.
