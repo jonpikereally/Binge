@@ -4,6 +4,38 @@ A personal "Netflix" for TV shows stored as local files (Mac or Synology NAS ove
 built on VLC's playback engine. Native macOS app: Swift + SwiftUI, macOS 15+, Apple silicon only.
 Personal use; not sandboxed, not notarized. MIT licence (VLCKit itself is LGPL).
 
+## Get Binge
+
+Needs a Mac with Apple silicon (M1 or later) and macOS 15 or newer.
+
+1. Download the latest **Binge-x.y.zip** from [Releases](https://github.com/jonpikereally/Binge/releases/latest)
+   and double-click it to unzip.
+2. In the **Binge** folder, double-click **Install Binge.command**. It copies Binge into your
+   Applications folder (in your home folder) and opens it. If macOS says it can't be opened, right-click
+   it, choose **Open**, then **Open** again.
+3. From then on Binge keeps itself up to date: **Binge → Check for Updates…**, and it checks by itself
+   every few hours.
+
+## Using it
+
+- **Add your shows:** Settings → Library → add the folders your TV shows are in, on the Mac, a drive or
+  a NAS. Binge works out shows, seasons and episodes from the file and folder names
+  (e.g. `Severance/Season 1/Severance S01E02.mkv`).
+- **Watch:** Home shows **Continue Watching** and **Next Up**. Binge remembers where you stopped in every
+  episode and offers the next one when an episode ends.
+- **Player keys:** Space play/pause · ← → 10 seconds · ↓ ↑ 1 minute · F full screen · M mute. Click the
+  video to play or pause (you can turn that off in Settings → Playback); double-click for full screen.
+- **Artwork (optional):** add a free TMDB key in Settings → Artwork for posters and episode stills.
+  Without one, Binge uses frames from your videos.
+- **Something went wrong?** Every error has a code like BG-201. Look it up in [ERRORS.md](ERRORS.md)
+  or Help → Binge Error List.
+
+Nothing leaves your Mac except artwork lookups (only if you add a TMDB key) and the update check.
+
+---
+
+The rest of this page is for building Binge from source.
+
 ## First-time setup
 
 From the Binge folder:
