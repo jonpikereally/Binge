@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
-  "url": "https://github.com/jonpikereally/Binge/releases/download/v1.0/Binge-1.0.zip",
-  "notes": "Binge 1.0: the first release that updates itself. Binge \u2192 Check for Updates\u2026 installs new versions from GitHub, and Binge checks by itself every few hours. Also new: the app icon, and the error list online (Help \u2192 Binge Error List Online)."
+  "version": "1.1",
+  "url": "https://github.com/jonpikereally/Binge/releases/download/v1.1/Binge-1.1.zip",
+  "notes": "New setting: Settings \u2192 Playback \u2192 \"Click the video to play or pause\". Turn it off and a click on the video only brings the controls back; double-click is still full screen."
 }
