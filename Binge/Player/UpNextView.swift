@@ -13,6 +13,9 @@ import SwiftUI
 enum PlaybackSettings {
     /// Settings → Playback → "Play the next episode automatically".
     static let autoplayKey = "playback.autoplayNext"
+    /// Settings → Playback → "Click the video to play or pause". When off, a
+    /// click only brings the controls back. Double-click is always full screen.
+    static let clickToPauseKey = "playback.clickToPause"
     /// How long the up-next countdown runs.
     static let countdownSeconds = 10
 }

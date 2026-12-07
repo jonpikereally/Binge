@@ -92,6 +92,7 @@ private struct PlaybackSettingsView: View {
     @AppStorage(ProgressRules.percentKey) private var percent = ProgressRules.standard.watchedPercent
     @AppStorage(ProgressRules.minutesKey) private var minutesLeft = ProgressRules.standard.watchedMinutesLeft
     @AppStorage(PlaybackSettings.autoplayKey) private var autoplay = true
+    @AppStorage(PlaybackSettings.clickToPauseKey) private var clickToPause = true
 
     var body: some View {
         Form {
@@ -128,16 +129,29 @@ private struct PlaybackSettingsView: View {
             }
 
             Section {
+                Toggle("Click the video to play or pause", isOn: $clickToPause)
+            } header: {
+                Text("Player")
+            } footer: {
+                Text(clickToPause
+                     ? "A click on the video plays or pauses it. Double-click is full screen; Space also plays and pauses."
+                     : "A click on the video only shows the controls. Double-click is full screen; Space or the ▶︎ button plays and pauses.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 HStack {
                     Spacer()
                     Button("Restore Defaults") {
                         percent = ProgressRules.standard.watchedPercent
                         minutesLeft = ProgressRules.standard.watchedMinutesLeft
                         autoplay = true
+                        clickToPause = true
                     }
                     .disabled(percent == ProgressRules.standard.watchedPercent
                               && minutesLeft == ProgressRules.standard.watchedMinutesLeft
-                              && autoplay)
+                              && autoplay && clickToPause)
                 }
             }
         }

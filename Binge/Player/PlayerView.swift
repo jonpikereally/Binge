@@ -2,8 +2,8 @@
 //  PlayerView.swift
 //  Binge
 //
-//  The video with its controls on top. Click toggles play/pause,
-//  double-click toggles full screen, and the controls fade out after a few
+//  The video with its controls on top. Click toggles play/pause (unless
+//  that's turned off in Settings → Playback), double-click toggles full screen, and the controls fade out after a few
 //  seconds without mouse movement while playing. After resuming an episode,
 //  a "Start Over" button shows in the top corner for the first 10 seconds.
 //  When an episode ends, the up-next card (UpNextView) offers the next one.
@@ -17,6 +17,7 @@ struct PlayerView: View {
     @State private var controlsVisible = true
     @State private var hideTask: Task<Void, Never>?
     @State private var keyMonitor: Any?
+    @AppStorage(PlaybackSettings.clickToPauseKey) private var clickToPause = true
 
     /// How long the controls stay up after the mouse stops moving.
     private let controlsTimeout: Duration = .seconds(3)
@@ -30,7 +31,7 @@ struct PlayerView: View {
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) { toggleFullScreen() }
                 .onTapGesture {
-                    player.togglePlayPause()
+                    if clickToPause { player.togglePlayPause() }
                     showControls()
                 }
 

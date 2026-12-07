@@ -150,6 +150,8 @@ open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
   last choice is remembered per show and picked again in its other episodes: the same track name if
   there is one, else the same title ("Commentary"), else the same language. Turning subtitles off
   is remembered too. `MediaTracks.swift` has the rules; `TrackMatcherTests` checks them.
+- **Clicking the video** plays or pauses it; double-click is full screen. Turn off Settings → Playback →
+  "Click the video to play or pause" to have a click only bring the controls back.
 - **Next episode:** when an episode ends, a card offers the next one in the show ("Next episode in
   10s", with Play Now and Cancel). Specials lead only to specials. Turn off Settings → Playback →
   "Play the next episode automatically" to have the card wait for you instead. The ⏭ button in the
