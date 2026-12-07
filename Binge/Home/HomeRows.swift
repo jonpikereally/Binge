@@ -54,6 +54,19 @@ enum HomeRows {
         return next.isInProgress ? nil : next
     }
 
+    /// The episode after this one, for autoplay and Playback → Next Episode:
+    /// the next in season and episode order, staying among the specials if
+    /// this is a special and out of them if it isn't. Nil at the end.
+    static func episode(after episode: Episode) -> Episode? {
+        guard let show = episode.show else { return nil }
+        let isSpecial = episode.season == 0
+        let sameKind = show.presentEpisodes.filter { ($0.season == 0) == isSpecial }
+        guard let index = sameKind.firstIndex(where: { $0.persistentModelID == episode.persistentModelID }) else {
+            return nil
+        }
+        return sameKind.dropFirst(index + 1).first
+    }
+
     /// What the Play button on a show's page plays: the episode you're
     /// partway through (the most recent one), else the next one up, else the
     /// first unwatched episode, else the first episode.

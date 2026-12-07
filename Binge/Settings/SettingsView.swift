@@ -4,7 +4,7 @@
 //
 //  Binge → Settings… (⌘,).
 //    Library   the folders Binge scans
-//    Playback  when an episode counts as watched (autoplay comes in milestone 5)
+//    Playback  when an episode counts as watched, and autoplaying the next one
 //
 
 import SwiftData
@@ -88,6 +88,7 @@ private struct LibrarySettingsView: View {
 private struct PlaybackSettingsView: View {
     @AppStorage(ProgressRules.percentKey) private var percent = ProgressRules.standard.watchedPercent
     @AppStorage(ProgressRules.minutesKey) private var minutesLeft = ProgressRules.standard.watchedMinutesLeft
+    @AppStorage(PlaybackSettings.autoplayKey) private var autoplay = true
 
     var body: some View {
         Form {
@@ -112,14 +113,28 @@ private struct PlaybackSettingsView: View {
             }
 
             Section {
+                Toggle("Play the next episode automatically", isOn: $autoplay)
+            } header: {
+                Text("Next episode")
+            } footer: {
+                Text(autoplay
+                     ? "When an episode ends, the next one in the show starts after a \(PlaybackSettings.countdownSeconds)-second countdown you can cancel."
+                     : "When an episode ends, Binge offers the next one and waits for you.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 HStack {
                     Spacer()
                     Button("Restore Defaults") {
                         percent = ProgressRules.standard.watchedPercent
                         minutesLeft = ProgressRules.standard.watchedMinutesLeft
+                        autoplay = true
                     }
                     .disabled(percent == ProgressRules.standard.watchedPercent
-                              && minutesLeft == ProgressRules.standard.watchedMinutesLeft)
+                              && minutesLeft == ProgressRules.standard.watchedMinutesLeft
+                              && autoplay)
                 }
             }
         }

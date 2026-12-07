@@ -148,6 +148,31 @@ struct WatchProgressTests {
 
     // MARK: Marking by hand
 
+    // MARK: Audio and subtitle tracks
+
+    @Test func trackChoicesAreRememberedForTheWholeShow() {
+        let (watch, library, _) = make()
+        let first = addEpisode(library, "Show.S01E01.mkv")
+        let second = addEpisode(library, "Show.S01E02.mkv")
+        let show = Show(key: "show", title: "Show", year: nil)
+        library.context.insert(show)
+        first.show = show
+        second.show = show
+        #expect(watch.trackPreference(for: second) == nil, "Nothing picked yet: VLC's defaults")
+
+        watch.rememberTracks(TrackPreference(audio: "Commentary - [English]"), for: first.url)
+        watch.rememberTracks(TrackPreference(subtitle: TrackPreference.subtitlesOff), for: first.url)
+        #expect(watch.trackPreference(for: second)
+                == TrackPreference(audio: "Commentary - [English]", subtitle: TrackPreference.subtitlesOff),
+                "Picking subtitles keeps the audio choice, and the other way round")
+    }
+
+    @Test func trackChoicesOutsideTheLibraryAreIgnored() {
+        let (watch, _, _) = make()
+        watch.rememberTracks(TrackPreference(audio: "Track 2"), for: URL(filePath: "/Users/me/Downloads/clip.mkv"))
+        #expect(watch.episode(playing: URL(filePath: "/Users/me/Downloads/clip.mkv")) == nil)
+    }
+
     @Test func markOneEpisodeWatchedAndUnwatched() {
         let (watch, library, _) = make()
         let episode = addEpisode(library)

@@ -50,6 +50,11 @@ final class Show {
     var year: Int?
     var addedAt: Date
 
+    /// Your last audio and subtitle track choice for this show, by track name
+    /// (see MediaTracks.swift). Subtitles: "" means you turned them off.
+    var preferredAudioTrack: String?
+    var preferredSubtitleTrack: String?
+
     @Relationship(deleteRule: .nullify, inverse: \Episode.show)
     var episodes: [Episode] = []
 

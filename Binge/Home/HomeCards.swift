@@ -199,13 +199,23 @@ struct ShowCard: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             if watched > 0 && watched < episodes.count {
-                ProgressView(value: Double(watched), total: Double(episodes.count))
-                    .progressViewStyle(.linear)
-                    .controlSize(.small)
-                    .help("\(watched) of \(episodes.count) episodes watched")
+                // Drawn rather than a ProgressView: an AppKit control inside
+                // a button's label hides the whole button from accessibility.
+                GeometryReader { geometry in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.quaternary)
+                        Capsule().fill(Color.accentColor)
+                            .frame(width: geometry.size.width * Double(watched) / Double(episodes.count))
+                    }
+                }
+                .frame(height: 4)
+                .help("\(watched) of \(episodes.count) episodes watched")
             }
         }
         .opacity(playable ? 1 : 0.55)
         .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(show.displayTitle)
+        .accessibilityValue(watched > 0 ? "\(show.countsText), \(watched) watched" : show.countsText)
     }
 }

@@ -16,6 +16,11 @@
 //  library, closing the window, opening another file or quitting).
 //  WatchProgress listens and saves.
 //
+//  Tracks: once a file plays, `audioTracks` and `subtitleTracks` list what
+//  it has. A TrackPreference passed to open() (the show's last choice) is
+//  applied as playback starts, and when you pick a track `onTrackChoice`
+//  reports it so it can be remembered for the show (see MediaTracks.swift).
+//
 
 import AppKit
 import Observation
@@ -68,6 +73,13 @@ final class PlayerController: NSObject {
     private(set) var volume: Int
     private(set) var isMuted = false
 
+    /// The file's audio and subtitle tracks (empty until it starts playing).
+    private(set) var audioTracks: [MediaTrack] = []
+    private(set) var subtitleTracks: [MediaTrack] = []
+    /// The selected tracks' ids. -1 means none (subtitles off).
+    private(set) var currentAudioTrackID: Int32 = -1
+    private(set) var currentSubtitleID: Int32 = -1
+
     /// Where this file was resumed from, while the "Start Over" offer is up.
     /// Cleared once playback moves 10 seconds away from it (or you seek).
     private(set) var resumedFromMs: Int?
@@ -99,6 +111,10 @@ final class PlayerController: NSObject {
     /// A seek to do as soon as playback actually starts. VLC ignores seeks
     /// while a file is still opening, so they're parked here until then.
     @ObservationIgnored private var pendingSeekMs: Int?
+    /// A seek VLC may not have caught up with yet. Until it reports a time
+    /// near the target (or a second passes), its time updates still carry
+    /// the old position and would undo a quick second skip.
+    @ObservationIgnored private var seekInFlight: (targetMs: Int, since: ContinuousClock.Instant)?
 
     /// Whether the current file has shown at least one frame (its clock has
     /// moved). Separates "couldn't open" (BG-103) from "stopped partway" (BG-104).
@@ -113,6 +129,14 @@ final class PlayerController: NSObject {
     /// How often a snapshot is sent while playing. Tests shorten it.
     @ObservationIgnored var progressInterval: Duration = .seconds(5)
     @ObservationIgnored private var lastSnapshotAt = ContinuousClock.now
+
+    /// Called when you pick an audio or subtitle track, with the file and the
+    /// choice (only the part you changed is set).
+    @ObservationIgnored var onTrackChoice: ((URL, TrackPreference) -> Void)?
+    /// The show's remembered tracks still to pick in this file. VLC can list
+    /// a file's tracks a little after playback starts, so each part waits
+    /// until a matching track turns up (or you pick one yourself).
+    @ObservationIgnored private var pendingTracks = TrackPreference()
 
     private static let volumeKey = "player.volume"
 
@@ -142,7 +166,7 @@ final class PlayerController: NSObject {
     /// more than 0 (resuming an episode). `title` replaces the file name in
     /// the window and controls, e.g. "The Office · S2E3 · Diversity Day" for
     /// a library episode. Problems are reported to the ErrorCenter rather than thrown.
-    func open(_ url: URL, title: String? = nil, startAtMs: Int = 0) {
+    func open(_ url: URL, title: String? = nil, startAtMs: Int = 0, tracks: TrackPreference? = nil) {
         if let problem = Self.problem(with: url) {
             errors.report(problem)
             return
@@ -157,6 +181,9 @@ final class PlayerController: NSObject {
         pauseRequested = false
         status = .opening
         lastSnapshotAt = .now
+        resetTracks()
+        pendingTracks = tracks ?? TrackPreference()
+        seekInFlight = nil
 
         let media = VLCMedia(url: url)
         let start = max(0, startAtMs)
@@ -184,6 +211,7 @@ final class PlayerController: NSObject {
         mediaPlayer.media = nil
         currentURL = nil
         displayTitle = nil
+        resetTracks()
         status = .idle
         timeMs = 0
         lengthMs = 0
@@ -264,6 +292,7 @@ final class PlayerController: NSObject {
         default:
             mediaPlayer.time = VLCTime(int: Int32(clamping: target))
             timeMs = target   // VLC doesn't always send a time update while paused
+            seekInFlight = (target, .now)
         }
         expireResumeOffer()
     }
@@ -277,6 +306,7 @@ final class PlayerController: NSObject {
     /// Plays the current file again after it has ended, optionally from a point.
     private func restart(atMs ms: Int) {
         pendingSeekMs = ms > 0 ? ms : nil
+        seekInFlight = nil
         pauseRequested = false
         timeMs = ms
         status = .opening
@@ -304,6 +334,80 @@ final class PlayerController: NSObject {
         guard let audio = mediaPlayer.audio else { return }
         audio.volume = Int32(volume)
         audio.isMuted = isMuted
+    }
+
+    // MARK: - Tracks
+
+    func selectAudioTrack(_ track: MediaTrack) {
+        guard hasMedia else { return }
+        pendingTracks.audio = nil   // your pick beats the remembered one
+        mediaPlayer.currentAudioTrackIndex = track.id
+        refreshTracks()
+        if let url = currentURL { onTrackChoice?(url, TrackPreference(audio: track.name)) }
+    }
+
+    /// Picks a subtitle track, or turns subtitles off with nil.
+    func selectSubtitle(_ track: MediaTrack?) {
+        guard hasMedia else { return }
+        pendingTracks.subtitle = nil
+        mediaPlayer.currentVideoSubTitleIndex = track?.id ?? -1
+        refreshTracks()
+        if let url = currentURL {
+            onTrackChoice?(url, TrackPreference(subtitle: track?.name ?? TrackPreference.subtitlesOff))
+        }
+    }
+
+    /// Reads the file's tracks from VLC. VLC lists a "Disable" entry with
+    /// id -1 in each list; Binge offers its own "Off" instead.
+    private func refreshTracks() {
+        let audio = Self.tracks(ids: mediaPlayer.audioTrackIndexes, names: mediaPlayer.audioTrackNames)
+        let subtitles = Self.tracks(ids: mediaPlayer.videoSubTitlesIndexes, names: mediaPlayer.videoSubTitlesNames)
+        if audio != audioTracks { audioTracks = audio }
+        if subtitles != subtitleTracks { subtitleTracks = subtitles }
+        let audioID = mediaPlayer.currentAudioTrackIndex
+        let subtitleID = mediaPlayer.currentVideoSubTitleIndex
+        if audioID != currentAudioTrackID { currentAudioTrackID = audioID }
+        if subtitleID != currentSubtitleID { currentSubtitleID = subtitleID }
+    }
+
+    private static func tracks(ids: [Any]?, names: [Any]?) -> [MediaTrack] {
+        let ids = (ids ?? []).compactMap { ($0 as? NSNumber)?.int32Value }
+        let names = (names ?? []).map { ($0 as? String) ?? "" }
+        return zip(ids, names).filter { $0.0 >= 0 }.map { MediaTrack(id: $0.0, name: $0.1) }
+    }
+
+    /// Re-reads the tracks and picks any remembered ones that have turned
+    /// up. Runs when playback starts and whenever VLC adds a track.
+    private func applyPendingTracks() {
+        refreshTracks()
+        guard !pendingTracks.isEmpty else { return }
+
+        if let name = pendingTracks.audio, let track = TrackMatcher.match(name, in: audioTracks) {
+            mediaPlayer.currentAudioTrackIndex = track.id
+            pendingTracks.audio = nil
+        }
+        if let name = pendingTracks.subtitle {
+            if name == TrackPreference.subtitlesOff {
+                // Keep waiting until a subtitle track shows up, in case VLC
+                // turns on a default one as it does.
+                if !subtitleTracks.isEmpty {
+                    mediaPlayer.currentVideoSubTitleIndex = -1
+                    pendingTracks.subtitle = nil
+                }
+            } else if let track = TrackMatcher.match(name, in: subtitleTracks) {
+                mediaPlayer.currentVideoSubTitleIndex = track.id
+                pendingTracks.subtitle = nil
+            }
+        }
+        refreshTracks()
+    }
+
+    private func resetTracks() {
+        audioTracks = []
+        subtitleTracks = []
+        currentAudioTrackID = -1
+        currentSubtitleID = -1
+        pendingTracks = TrackPreference()
     }
 
     // MARK: - Reacting to VLC
@@ -345,6 +449,7 @@ final class PlayerController: NSObject {
             }
 
         case .opening, .buffering, .playing, .esAdded:
+            if hasStartedPlaying && mediaPlayer.state == .esAdded { applyPendingTracks() }
             if mediaPlayer.isPlaying && hasStartedPlaying {
                 // Resumed after a pause.
                 markPlaying()
@@ -384,6 +489,13 @@ final class PlayerController: NSObject {
         }
         // While a seek is still parked, ignore VLC's time so the bar doesn't jump back.
         guard pendingSeekMs == nil else { return }
+        if let seek = seekInFlight {
+            let vlcMs = Int(mediaPlayer.time.intValue)
+            guard abs(vlcMs - seek.targetMs) < 1_500 || ContinuousClock.now - seek.since > .seconds(1) else {
+                return   // still the old position
+            }
+            seekInFlight = nil
+        }
 
         timeMs = Int(mediaPlayer.time.intValue)
         if timeMs > 0 && mediaPlayer.isPlaying { markPlaying() }
@@ -416,6 +528,7 @@ final class PlayerController: NSObject {
         if status != .playing {
             status = .playing
             applyAudioSettings()
+            applyPendingTracks()   // later tracks come with VLC's esAdded
         }
     }
 

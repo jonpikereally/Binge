@@ -67,11 +67,15 @@ struct HomeView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18, alignment: .top)],
                               alignment: .leading, spacing: 22) {
                         ForEach(visible) { show in
-                            NavigationLink(value: LibraryRoute.show(key: show.key)) {
+                            // A button rather than a NavigationLink: inside a
+                            // List row, links aren't separate accessibility
+                            // elements, so VoiceOver couldn't reach a show.
+                            Button { path.append(.show(key: show.key)) } label: {
                                 ShowCard(show: show)
                             }
                             .buttonStyle(.plain)
                             .help("Open \(show.displayTitle)")
+                            .accessibilityLabel(show.displayTitle)
                         }
                     }
                 }

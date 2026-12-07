@@ -6,6 +6,7 @@
 //  double-click toggles full screen, and the controls fade out after a few
 //  seconds without mouse movement while playing. After resuming an episode,
 //  a "Start Over" button shows in the top corner for the first 10 seconds.
+//  When an episode ends, the up-next card (UpNextView) offers the next one.
 //
 
 import AppKit
@@ -45,6 +46,12 @@ struct PlayerView: View {
                     .transition(.opacity)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            UpNextOverlay()
+                .padding(.trailing, 24)
+                .padding(.bottom, 130)   // above the controls
+        }
+        .animation(.easeInOut(duration: 0.3), value: player.status == .ended)
         .overlay(alignment: .topLeading) {
             if let resumedFrom = player.resumedFromMs {
                 StartOverPill(resumedFromMs: resumedFrom) { player.startOver() }

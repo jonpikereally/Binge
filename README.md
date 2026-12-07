@@ -36,14 +36,16 @@ In Xcode: **⌘R** runs the app, **⌘U** runs the tests.
 ```
 Binge/
   App/        entry point, menus, About panel, version/build info
-  Player/     PlayerController (wraps VLCMediaPlayer), video view, controls, keyboard
+  Player/     PlayerController (wraps VLCMediaPlayer), video view, controls, keyboard,
+              audio/subtitle tracks (MediaTracks), the up-next card (UpNextView)
   Home/       the home screen: HomeRows (what goes in each row), cards, HomeView
   Library/    SwiftData models, EpisodeParser, LibraryScanner, Library, library screens
   Progress/   ProgressRules (watched threshold, resume point), WatchProgress, progress views
   Settings/   Settings window (Library folders, Playback)
   Errors/     ErrorCatalog.swift (every BG- code), error sheet, Error List window, log
   Support/    small helpers (time formatting, open panels)
-BingeTests/   Swift Testing tests + Fixtures/ (tiny sample MKV and a corrupt one)
+BingeTests/   Swift Testing tests + Fixtures/ (tiny sample MKV, one with extra audio and
+              subtitle tracks, and a corrupt one)
 Packages/VLCKit/  local package; VLCKit.xcframework is fetched, not committed
 scripts/      fetch-vlckit.sh, stamp-build.sh
 ```
@@ -79,6 +81,21 @@ open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
   (milestone 6). Each show's page has a Play / Resume button for the right episode.
 - The rules live in `HomeRows.swift`, with examples in `HomeRowsTests`. Right-click a card for the
   watched marks and Go to Show.
+
+## Player
+
+- **Keys:** Space play/pause · ← → 10 seconds · ↓ ↑ 1 minute · F full screen · Esc leave full
+  screen · M mute. They're handled in `PlayerKeyboard.swift` and never fire while you type in a field.
+- **Playback menu:** everything the controls do (play/pause, skips, Start Over, Next Episode, Audio ▸,
+  Subtitles ▸, Mute, Back to Library), greyed out when nothing is playing.
+- **Audio and subtitles:** the captions button in the controls, or Playback → Audio / Subtitles. Your
+  last choice is remembered per show and picked again in its other episodes: the same track name if
+  there is one, else the same title ("Commentary"), else the same language. Turning subtitles off
+  is remembered too. `MediaTracks.swift` has the rules; `TrackMatcherTests` checks them.
+- **Next episode:** when an episode ends, a card offers the next one in the show ("Next episode in
+  10s", with Play Now and Cancel). Specials lead only to specials. Turn off Settings → Playback →
+  "Play the next episode automatically" to have the card wait for you instead. The ⏭ button in the
+  controls and Playback → Next Episode skip straight to it.
 
 ## Watch progress
 
@@ -136,5 +153,5 @@ Binge → About Binge shows all three. Before the first commit it shows build 0.
 2. ✅ Library scanning + filename parsing
 3. ✅ Progress tracking + resume
 4. ✅ Home screen rows
-5. Player polish + autoplay next
+5. ✅ Player polish + autoplay next
 6. Artwork (TMDB + frame grabs)

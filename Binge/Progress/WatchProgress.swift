@@ -9,6 +9,8 @@
 //    ProgressRules: save the position, or mark it watched.
 //  • Starts episodes from where you left off (or from the beginning).
 //  • Mark as Watched / Unwatched, for one episode or a whole season.
+//  • Remembers your audio and subtitle choice per show, and hands it to the
+//    player when another episode of the show starts.
 //
 //  The player only knows file URLs, so a file is matched to its episode by
 //  path. That's still "by file identity": when a file is renamed or moved,
@@ -42,6 +44,7 @@ final class WatchProgress {
     /// Starts listening to the player.
     func attach(to player: PlayerController) {
         player.onPlayback = { [weak self] snapshot in self?.record(snapshot) }
+        player.onTrackChoice = { [weak self] url, choice in self?.rememberTracks(choice, for: url) }
     }
 
     // MARK: - Playing
@@ -54,14 +57,16 @@ final class WatchProgress {
 
     /// Plays a library episode, resuming where you left off unless `fromStart`.
     func play(_ episode: Episode, with player: PlayerController, fromStart: Bool = false) {
-        library.play(episode, with: player, startAtMs: startPoint(for: episode, fromStart: fromStart))
+        library.play(episode, with: player, startAtMs: startPoint(for: episode, fromStart: fromStart),
+                     tracks: trackPreference(for: episode))
     }
 
     /// Plays a file opened from Finder, a drop or File → Open Video…. If it's
     /// an episode in the library it resumes and shows the episode's name.
     func open(_ url: URL, with player: PlayerController) {
         if let episode = episode(at: url) {
-            player.open(url, title: episode.playerTitle, startAtMs: startPoint(for: episode))
+            player.open(url, title: episode.playerTitle, startAtMs: startPoint(for: episode),
+                        tracks: trackPreference(for: episode))
         } else {
             player.open(url)
         }
@@ -103,6 +108,29 @@ final class WatchProgress {
             episode.positionMs = 0
         }
         save()
+    }
+
+    // MARK: - Tracks
+
+    /// The show's remembered audio and subtitle choice, if any.
+    func trackPreference(for episode: Episode) -> TrackPreference? {
+        guard let show = episode.show else { return nil }
+        let preference = TrackPreference(audio: show.preferredAudioTrack, subtitle: show.preferredSubtitleTrack)
+        return preference.isEmpty ? nil : preference
+    }
+
+    /// Saves a track you picked as the show's choice for its other episodes.
+    func rememberTracks(_ choice: TrackPreference, for url: URL) {
+        guard let show = cachedEpisode(for: url)?.show else { return }
+        if let audio = choice.audio { show.preferredAudioTrack = audio }
+        if let subtitle = choice.subtitle { show.preferredSubtitleTrack = subtitle }
+        save()
+    }
+
+    /// The library episode for the file that's playing, if it's one.
+    func episode(playing url: URL?) -> Episode? {
+        guard let url else { return nil }
+        return cachedEpisode(for: url)
     }
 
     // MARK: - Helpers

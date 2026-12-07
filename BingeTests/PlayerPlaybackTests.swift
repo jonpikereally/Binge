@@ -79,6 +79,22 @@ struct PlayerPlaybackTests {
         #expect(await waitUntil { player.status == .playing && player.timeMs >= 2_500 })
     }
 
+    @Test func quickSkipsAddUp() async throws {
+        let (player, _, window) = makePlayer()
+        defer { player.close(); window.close() }
+
+        player.open(try fixture("sample-4s.mkv"))
+        #expect(await waitUntil { player.status == .playing && player.lengthMs > 0 && player.timeMs > 100 })
+
+        // Two presses of → in quick succession, as when tapping the key.
+        let start = player.timeMs
+        player.skip(seconds: 1)
+        try await Task.sleep(for: .milliseconds(120))
+        player.skip(seconds: 1)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(player.timeMs >= start + 2_000, "Started at \(start) ms, ended at \(player.timeMs) ms")
+    }
+
     @Test func playsToTheEnd() async throws {
         let (player, _, window) = makePlayer()
         defer { player.close(); window.close() }
@@ -173,6 +189,59 @@ struct PlayerPlaybackTests {
         #expect(snapshots.count == 1)
         #expect(snapshots.first?.reason == .closed)
         #expect(snapshots.first?.didStart == false, "WatchProgress ignores it, so the saved position is kept")
+    }
+
+    // MARK: Audio and subtitle tracks
+    // tracks-4s.mkv has two audio tracks (English; French titled
+    // "Commentary") and two subtitle tracks (English, French).
+
+    private func openTracksFile(_ player: PlayerController, tracks: TrackPreference? = nil) async throws {
+        player.open(try fixture("tracks-4s.mkv"), tracks: tracks)
+        let listed = await waitUntil {
+            player.status == .playing && player.audioTracks.count == 2 && player.subtitleTracks.count == 2
+        }
+        #expect(listed, "Tracks: \(player.audioTracks.map(\.name)) / \(player.subtitleTracks.map(\.name))")
+    }
+
+    @Test func listsAndSwitchesTracks() async throws {
+        let (player, _, window) = makePlayer()
+        defer { player.close(); window.close() }
+        var choices: [TrackPreference] = []
+        player.onTrackChoice = { _, choice in choices.append(choice) }
+
+        try await openTracksFile(player)
+        print("VLC's track names:", player.audioTracks.map(\.name), player.subtitleTracks.map(\.name))
+
+        let commentary = try #require(player.audioTracks.first { TrackMatcher.parts(of: $0.name).title == "commentary" })
+        player.selectAudioTrack(commentary)
+        #expect(player.currentAudioTrackID == commentary.id)
+
+        let french = try #require(player.subtitleTracks.last)
+        player.selectSubtitle(french)
+        #expect(player.currentSubtitleID == french.id)
+        player.selectSubtitle(nil)
+        #expect(player.currentSubtitleID < 0)
+
+        #expect(choices == [TrackPreference(audio: commentary.name),
+                            TrackPreference(subtitle: french.name),
+                            TrackPreference(subtitle: TrackPreference.subtitlesOff)])
+    }
+
+    @Test func picksTheShowsRememberedTracksWhenAFileStarts() async throws {
+        let (player, _, window) = makePlayer()
+        defer { player.close(); window.close() }
+
+        try await openTracksFile(player)
+        let audio = try #require(player.audioTracks.last)
+        let subtitle = try #require(player.subtitleTracks.last)
+        #expect(player.currentAudioTrackID != audio.id, "VLC starts on the first audio track")
+
+        try await openTracksFile(player, tracks: TrackPreference(audio: audio.name, subtitle: subtitle.name))
+        #expect(await waitUntil { player.currentAudioTrackID == audio.id && player.currentSubtitleID == subtitle.id },
+                "Audio \(player.currentAudioTrackID), subtitles \(player.currentSubtitleID)")
+
+        try await openTracksFile(player, tracks: TrackPreference(subtitle: TrackPreference.subtitlesOff))
+        #expect(await waitUntil { player.currentSubtitleID < 0 }, "Subtitles \(player.currentSubtitleID)")
     }
 
     @Test func corruptFileReportsBG103() async throws {

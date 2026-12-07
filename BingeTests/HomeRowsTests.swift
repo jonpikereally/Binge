@@ -2,8 +2,9 @@
 //  HomeRowsTests.swift
 //  BingeTests
 //
-//  What lands in Continue Watching and Next Up, and what a show page's Play
-//  button plays, on small made-up shows in an in-memory library.
+//  What lands in Continue Watching and Next Up, what a show page's Play
+//  button plays, and which episode autoplay picks next, on small made-up
+//  shows in an in-memory library.
 //
 
 import Foundation
@@ -167,6 +168,30 @@ struct HomeRowsTests {
 
         try episode(fargo, 1, 3).isWatched = false
         #expect(titles(HomeRows.nextUp(from: [office, lost, fargo])) == ["Fargo S1E2", "Lost S1E2", "Office S1E2"])
+    }
+
+    // MARK: The episode after this one (autoplay, Next Episode)
+
+    @Test func theNextEpisodeCarriesOnIntoTheNextSeason() throws {
+        let show = try makeShow("Office", [1: 2, 2: 2])
+        #expect(HomeRows.episode(after: try episode(show, 1, 1))?.seasonEpisodeLabel == "S1E2")
+        #expect(HomeRows.episode(after: try episode(show, 1, 2))?.seasonEpisodeLabel == "S2E1")
+        #expect(HomeRows.episode(after: try episode(show, 2, 2)) == nil, "Nothing after the last episode")
+    }
+
+    @Test func specialsAndRegularEpisodesDontMix() throws {
+        let show = try makeShow("Severance", [0: 2, 1: 2])
+        #expect(HomeRows.episode(after: try episode(show, 0, 1))?.seasonEpisodeLabel == "Special 2")
+        #expect(HomeRows.episode(after: try episode(show, 0, 2)) == nil, "The last special doesn't roll into season 1")
+        #expect(HomeRows.episode(after: try episode(show, 1, 2)) == nil, "The last episode doesn't roll into the specials")
+    }
+
+    @Test func autoplaySkipsMissingFilesButNotWatchedOnes() throws {
+        let show = try makeShow("Lost", [1: 4])
+        try episode(show, 1, 2).isMissing = true
+        watch(try episode(show, 1, 3))
+        #expect(HomeRows.episode(after: try episode(show, 1, 1))?.seasonEpisodeLabel == "S1E3",
+                "Plays straight on, like a TV box set")
     }
 
     // MARK: A show's Play button

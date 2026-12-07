@@ -3,13 +3,15 @@
 //  Binge
 //
 //  The control bar over the bottom of the video: title, scrub bar with
-//  elapsed/remaining time, transport buttons, volume and full screen.
+//  elapsed/remaining time, transport buttons, next episode, audio and
+//  subtitle tracks, volume and full screen.
 //
 
 import SwiftUI
 
 struct PlayerControlsView: View {
     @Environment(PlayerController.self) private var player
+    @Environment(WatchProgress.self) private var watch
     var onToggleFullScreen: () -> Void
 
     /// Where the scrub bar is while it's being dragged (nil when not dragging),
@@ -69,7 +71,27 @@ struct PlayerControlsView: View {
                 }
                 .help("Forward 10 seconds (→)")
 
+                if let next = watch.episode(playing: player.currentURL).flatMap(HomeRows.episode(after:)) {
+                    Button { watch.play(next, with: player) } label: {
+                        Image(systemName: "forward.end.fill")
+                    }
+                    .help("Next episode: \(next.playerTitle)")
+                    .accessibilityLabel("Next Episode")
+                }
+
                 Spacer()
+
+                Menu {
+                    TrackMenuItems(player: player)
+                } label: {
+                    Image(systemName: player.currentSubtitleID >= 0 ? "captions.bubble.fill" : "captions.bubble")
+                        .accessibilityLabel("Audio and Subtitles")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Audio and subtitles")
+                .accessibilityLabel("Audio and Subtitles")
 
                 Button { player.toggleMute() } label: {
                     Image(systemName: speakerSymbol)

@@ -2,10 +2,12 @@
 //  BingeCommands.swift
 //  Binge
 //
-//  Menu bar items: About (with build info); File → Open Video…, Add Library
-//  Folder… and Rescan Library; Help → Binge Error List.
+//  Menu bar items: About (with build info) and Quit; File → Open Video…,
+//  Add Library Folder… and Rescan Library; Playback (everything the player's
+//  controls do); Help → Binge Error List.
 //
 
+import AppKit
 import SwiftUI
 
 struct BingeCommands: Commands {
@@ -19,6 +21,10 @@ struct BingeCommands: Commands {
             Button("About Binge") { AboutPanel.show() }
         }
 
+        CommandGroup(replacing: .appTermination) {
+            QuitMenuItem(errors: errors)
+        }
+
         CommandGroup(replacing: .newItem) {
             OpenVideoMenuItem(player: player, watch: watch)
             AddFolderMenuItem(library: library)
@@ -27,6 +33,10 @@ struct BingeCommands: Commands {
                 Task { await library.rescan() }
             }
             .keyboardShortcut("r")
+        }
+
+        CommandMenu("Playback") {
+            PlaybackMenuItems(player: player, watch: watch)
         }
 
         CommandGroup(replacing: .help) {
@@ -64,6 +74,63 @@ private struct AddFolderMenuItem: View {
             Task { await library.addFolder(url) }
         }
         .keyboardShortcut("o", modifiers: [.command, .shift])
+    }
+}
+
+/// Binge → Quit Binge (⌘Q). AppKit ignores Quit while a window has a sheet
+/// open (an error message, say), so close any sheets first.
+private struct QuitMenuItem: View {
+    let errors: ErrorCenter
+
+    var body: some View {
+        Button("Quit Binge") {
+            errors.current = nil
+            for window in NSApp.windows {
+                if let sheet = window.attachedSheet { window.endSheet(sheet) }
+            }
+            NSApp.terminate(nil)
+        }
+        .keyboardShortcut("q")
+    }
+}
+
+/// The Playback menu: the player's controls as menu items, all disabled when
+/// nothing is playing. The player's own keys (Space, arrows, F, M) aren't
+/// given as menu shortcuts, so they never get in the way of typing.
+private struct PlaybackMenuItems: View {
+    let player: PlayerController
+    let watch: WatchProgress
+
+    var body: some View {
+        let noMedia = !player.hasMedia
+        let next = watch.episode(playing: player.currentURL).flatMap(HomeRows.episode(after:))
+
+        Group {
+            Button(player.isPlayingOrStarting ? "Pause" : "Play") { player.togglePlayPause() }
+            Divider()
+            Button("Skip Back 10 Seconds") { player.skip(seconds: -10) }
+            Button("Skip Forward 10 Seconds") { player.skip(seconds: 10) }
+            Button("Skip Back 1 Minute") { player.skip(seconds: -60) }
+            Button("Skip Forward 1 Minute") { player.skip(seconds: 60) }
+            Button("Start Over") { player.startOver() }
+        }
+        .disabled(noMedia)
+
+        Divider()
+        Button("Next Episode") {
+            if let next { watch.play(next, with: player) }
+        }
+        .disabled(next == nil)
+
+        Group {
+            Menu("Audio") { AudioTrackItems(player: player) }
+            Menu("Subtitles") { SubtitleTrackItems(player: player) }
+            Divider()
+            Button(player.isMuted ? "Unmute" : "Mute") { player.toggleMute() }
+            Divider()
+            Button("Back to Library") { player.close() }
+        }
+        .disabled(noMedia)
     }
 }
 
