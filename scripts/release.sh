@@ -164,4 +164,6 @@ echo
 echo "Binge $VERSION is ready ($SIZE zip): $ZIP"
 echo "Publish it with this one command (commit, upload the zip as release v$VERSION, then push latest.json):"
 echo
-echo "cd \"$ROOT\" && git add -A -- . ':(exclude)updates/latest.json' && git commit -m \"Binge $VERSION\" && git push origin main && gh release create v$VERSION \"$ZIP\" --repo $REPO --title \"Binge $VERSION\" --notes-file \"$WORK/notes.txt\" && git add updates/latest.json && git commit -m \"Publish the Binge $VERSION update\" && git push origin main"
+# The first commit is skipped when the release changed nothing but latest.json
+# (git commit would fail on an empty commit and stop the chain).
+echo "cd \"$ROOT\" && git add -A -- . ':(exclude)updates/latest.json' && { git diff --cached --quiet || git commit -m \"Binge $VERSION\"; } && git push origin main && gh release create v$VERSION \"$ZIP\" --repo $REPO --target main --title \"Binge $VERSION\" --notes-file \"$WORK/notes.txt\" && git add updates/latest.json && git commit -m \"Publish the Binge $VERSION update\" && git push origin main"
