@@ -143,11 +143,13 @@ private struct ShowRow: View {
     var body: some View {
         let episodes = show.presentEpisodes
         let seasons = Set(episodes.compactMap(\.season).filter { $0 > 0 }).count
+        let watched = episodes.filter(\.isWatched).count
+        let watchedText = watched == 0 ? "" : watched == episodes.count ? " · all watched" : " · \(watched) watched"
         let playable = episodes.contains { library.isPlayable($0) }
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(show.displayTitle).font(.headline)
-                Text("\(seasons) \(seasons == 1 ? "season" : "seasons") · \(episodes.count) \(episodes.count == 1 ? "episode" : "episodes")")
+                Text("\(seasons) \(seasons == 1 ? "season" : "seasons") · \(episodes.count) \(episodes.count == 1 ? "episode" : "episodes")\(watchedText)")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

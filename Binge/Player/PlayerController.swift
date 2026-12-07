@@ -10,10 +10,37 @@
 //  and then read VLC's *live* state, which makes late or out-of-order
 //  callbacks harmless.
 //
+//  Watch progress: the player knows nothing about the library. It hands a
+//  PlaybackSnapshot to `onPlayback` every 5 seconds while playing, and when
+//  you pause, when the file ends and when it's closed (going back to the
+//  library, closing the window, opening another file or quitting).
+//  WatchProgress listens and saves.
+//
 
 import AppKit
 import Observation
 import VLCKit
+
+/// Where playback is, handed to whoever saves watch progress.
+struct PlaybackSnapshot: Equatable, Sendable {
+    enum Reason: Equatable, Sendable {
+        case periodic   // every few seconds while playing
+        case paused
+        case ended      // ran to the end of the file
+        case closed     // stopped: back to the library, window closed, another file, quit
+    }
+
+    let url: URL
+    let reason: Reason
+    let positionMs: Int
+    /// 0 when VLC hasn't worked out the length.
+    let durationMs: Int
+    /// False until the file has really played. A file closed while it was
+    /// still opening says nothing about where you are, so it isn't saved.
+    let didStart: Bool
+    /// Playback ran to the end of the file.
+    let reachedEnd: Bool
+}
 
 @MainActor
 @Observable
@@ -40,6 +67,10 @@ final class PlayerController: NSObject {
     /// Volume 0–100 (VLC's 100 is normal level). Remembered between launches.
     private(set) var volume: Int
     private(set) var isMuted = false
+
+    /// Where this file was resumed from, while the "Start Over" offer is up.
+    /// Cleared once playback moves 10 seconds away from it (or you seek).
+    private(set) var resumedFromMs: Int?
 
     var hasMedia: Bool { currentURL != nil }
 
@@ -77,6 +108,12 @@ final class PlayerController: NSObject {
     /// reports "paused" when a file runs out, so this tells the two apart.
     @ObservationIgnored private var pauseRequested = false
 
+    /// Called with a snapshot at every point watch progress should be saved.
+    @ObservationIgnored var onPlayback: ((PlaybackSnapshot) -> Void)?
+    /// How often a snapshot is sent while playing. Tests shorten it.
+    @ObservationIgnored var progressInterval: Duration = .seconds(5)
+    @ObservationIgnored private var lastSnapshotAt = ContinuousClock.now
+
     private static let volumeKey = "player.volume"
 
     init(errors: ErrorCenter) {
@@ -90,8 +127,8 @@ final class PlayerController: NSObject {
         super.init()
         mediaPlayer.delegate = self
 
-        // Stop VLC cleanly on quit so it lets go of the file (and, from
-        // milestone 3, so the last position gets saved).
+        // Stop VLC cleanly on quit so it lets go of the file, and so the
+        // last position gets saved (close() sends a snapshot).
         NotificationCenter.default.addObserver(
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -101,31 +138,48 @@ final class PlayerController: NSObject {
 
     // MARK: - Opening and closing
 
-    /// Opens a video file and starts playing it from the beginning.
-    /// `title` replaces the file name in the window and controls, e.g.
-    /// "The Office · S2E3 · Diversity Day" for a library episode.
-    /// Problems are reported to the ErrorCenter rather than thrown.
-    func open(_ url: URL, title: String? = nil) {
+    /// Opens a video file and starts playing it, from `startAtMs` when that's
+    /// more than 0 (resuming an episode). `title` replaces the file name in
+    /// the window and controls, e.g. "The Office · S2E3 · Diversity Day" for
+    /// a library episode. Problems are reported to the ErrorCenter rather than thrown.
+    func open(_ url: URL, title: String? = nil, startAtMs: Int = 0) {
         if let problem = Self.problem(with: url) {
             errors.report(problem)
             return
         }
+        // Save where the file that's playing now got to before replacing it.
+        if hasMedia { sendSnapshot(.closed) }
         mediaPlayer.stop()
         currentURL = url
         displayTitle = title
-        timeMs = 0
         lengthMs = 0
-        pendingSeekMs = nil
         hasStartedPlaying = false
         pauseRequested = false
         status = .opening
-        mediaPlayer.media = VLCMedia(url: url)
+        lastSnapshotAt = .now
+
+        let media = VLCMedia(url: url)
+        let start = max(0, startAtMs)
+        timeMs = start
+        resumedFromMs = start > 0 ? start : nil
+        if start > 0 {
+            // Ask VLC to open the file at that point, so it doesn't flash the
+            // first frames. The parked seek is the fallback in case VLC
+            // ignores the option for some format (see vlcTimeChanged).
+            media.addOption(":start-time=\(Double(start) / 1000)")
+            pendingSeekMs = start
+        } else {
+            pendingSeekMs = nil
+        }
+        mediaPlayer.media = media
         mediaPlayer.play()
     }
 
     /// Stops playback and unloads the file.
     func close() {
         guard hasMedia else { return }
+        sendSnapshot(.closed)
+        resumedFromMs = nil
         mediaPlayer.stop()
         mediaPlayer.media = nil
         currentURL = nil
@@ -166,6 +220,7 @@ final class PlayerController: NSObject {
         } else if mediaPlayer.isPlaying {
             pauseRequested = true
             mediaPlayer.pause()
+            sendSnapshot(.paused)
         } else {
             pauseRequested = false
             mediaPlayer.play()
@@ -210,6 +265,13 @@ final class PlayerController: NSObject {
             mediaPlayer.time = VLCTime(int: Int32(clamping: target))
             timeMs = target   // VLC doesn't always send a time update while paused
         }
+        expireResumeOffer()
+    }
+
+    /// The "Start Over" button shown after resuming: back to the beginning.
+    func startOver() {
+        resumedFromMs = nil
+        seek(toMs: 0)
     }
 
     /// Plays the current file again after it has ended, optionally from a point.
@@ -279,6 +341,7 @@ final class PlayerController: NSObject {
             } else {
                 // VLC paused by itself in the middle; just show it as paused.
                 status = .paused
+                sendSnapshot(.paused)
             }
 
         case .opening, .buffering, .playing, .esAdded:
@@ -305,9 +368,17 @@ final class PlayerController: NSObject {
 
         if let target = pendingSeekMs, mediaPlayer.isPlaying {
             // Playback is running now, so VLC will accept the parked seek.
+            // When resuming, VLC has usually opened the file at the right
+            // place already (the start-time option); seeking again would
+            // only make it stutter.
             pendingSeekMs = nil
-            mediaPlayer.time = VLCTime(int: Int32(clamping: target))
-            timeMs = target
+            let vlcMs = Int(mediaPlayer.time.intValue)
+            if abs(vlcMs - target) > 1_500 {
+                mediaPlayer.time = VLCTime(int: Int32(clamping: target))
+                timeMs = target
+            } else {
+                timeMs = vlcMs
+            }
             markPlaying()
             return
         }
@@ -316,6 +387,26 @@ final class PlayerController: NSObject {
 
         timeMs = Int(mediaPlayer.time.intValue)
         if timeMs > 0 && mediaPlayer.isPlaying { markPlaying() }
+        expireResumeOffer()
+
+        if status == .playing && ContinuousClock.now - lastSnapshotAt >= progressInterval {
+            sendSnapshot(.periodic)
+        }
+    }
+
+    /// The "Start Over" offer goes once playback is 10 seconds from where it resumed.
+    private func expireResumeOffer() {
+        if let from = resumedFromMs, abs(timeMs - from) >= 10_000 {
+            resumedFromMs = nil
+        }
+    }
+
+    /// Hands where playback is to `onPlayback` (WatchProgress saves it).
+    private func sendSnapshot(_ reason: PlaybackSnapshot.Reason) {
+        lastSnapshotAt = .now
+        guard let url = currentURL, let onPlayback else { return }
+        onPlayback(PlaybackSnapshot(url: url, reason: reason, positionMs: timeMs, durationMs: lengthMs,
+                                    didStart: hasStartedPlaying, reachedEnd: status == .ended))
     }
 
     /// Playback is really running (the clock moves).
@@ -337,6 +428,8 @@ final class PlayerController: NSObject {
         }
         status = .ended
         if lengthMs > 0 { timeMs = lengthMs }
+        resumedFromMs = nil
+        sendSnapshot(.ended)
     }
 
     /// Within the last 3 seconds (or 2 %) of the file, judged by VLC's own clock.

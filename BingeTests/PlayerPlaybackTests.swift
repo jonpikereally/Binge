@@ -90,6 +90,91 @@ struct PlayerPlaybackTests {
         #expect(player.timeMs == player.lengthMs)
     }
 
+    // MARK: Resuming and progress snapshots (milestone 3)
+
+    @Test func resumesPartWayThrough() async throws {
+        let (player, errors, window) = makePlayer()
+        defer { player.close(); window.close() }
+
+        player.open(try fixture("sample-4s.mkv"), startAtMs: 2_000)
+        #expect(player.timeMs == 2_000, "The bar shows the resume point straight away")
+        #expect(player.resumedFromMs == 2_000)
+
+        // Once playing, the clock never shows the start of the file.
+        var earliest = Int.max
+        let started = await waitUntil {
+            if player.status == .playing { earliest = min(earliest, player.timeMs) }
+            return player.status == .playing && player.timeMs > 2_300
+        }
+        #expect(started, "Never played; status \(player.status), time \(player.timeMs)")
+        #expect(earliest >= 1_500, "Played from \(earliest) ms instead of 2000")
+        #expect(errors.current == nil)
+    }
+
+    @Test func startOverGoesBackToTheBeginning() async throws {
+        let (player, _, window) = makePlayer()
+        defer { player.close(); window.close() }
+
+        player.open(try fixture("sample-4s.mkv"), startAtMs: 2_000)
+        #expect(await waitUntil { player.status == .playing && player.timeMs >= 2_000 })
+
+        player.startOver()
+        #expect(player.resumedFromMs == nil)
+        #expect(await waitUntil { player.status == .playing && player.timeMs > 0 && player.timeMs < 1_500 })
+    }
+
+    @Test func sendsSnapshotsForProgress() async throws {
+        let (player, _, window) = makePlayer()
+        defer { player.close(); window.close() }
+        var snapshots: [PlaybackSnapshot] = []
+        player.onPlayback = { snapshots.append($0) }
+        player.progressInterval = .milliseconds(400)
+        let url = try fixture("sample-4s.mkv")
+
+        player.open(url)
+        #expect(await waitUntil { snapshots.contains { $0.reason == .periodic } }, "No periodic snapshot while playing")
+
+        player.togglePlayPause()
+        let paused = try #require(snapshots.last)
+        #expect(paused.reason == .paused)
+        #expect(paused.url == url)
+        #expect(paused.didStart)
+        #expect(paused.positionMs > 0)
+        #expect((3_900...4_200).contains(paused.durationMs))
+
+        player.close()
+        #expect(snapshots.last?.reason == .closed)
+        let closed = try #require(snapshots.last)
+        #expect(abs(closed.positionMs - paused.positionMs) < 500, "Paused at \(paused.positionMs), closed at \(closed.positionMs)")
+    }
+
+    @Test func endingSendsAnEndedSnapshot() async throws {
+        let (player, _, window) = makePlayer()
+        defer { player.close(); window.close() }
+        var snapshots: [PlaybackSnapshot] = []
+        player.onPlayback = { snapshots.append($0) }
+
+        player.open(try fixture("sample-4s.mkv"), startAtMs: 2_500)
+        #expect(await waitUntil(timeout: .seconds(8)) { player.status == .ended })
+        let ended = try #require(snapshots.last)
+        #expect(ended.reason == .ended)
+        #expect(ended.reachedEnd)
+        #expect(ended.positionMs == ended.durationMs)
+    }
+
+    @Test func closingWhileOpeningIsMarkedNotStarted() throws {
+        let (player, _, window) = makePlayer()
+        defer { window.close() }
+        var snapshots: [PlaybackSnapshot] = []
+        player.onPlayback = { snapshots.append($0) }
+
+        player.open(try fixture("sample-4s.mkv"), startAtMs: 2_000)
+        player.close()
+        #expect(snapshots.count == 1)
+        #expect(snapshots.first?.reason == .closed)
+        #expect(snapshots.first?.didStart == false, "WatchProgress ignores it, so the saved position is kept")
+    }
+
     @Test func corruptFileReportsBG103() async throws {
         let (player, errors, window) = makePlayer()
         defer { player.close(); window.close() }

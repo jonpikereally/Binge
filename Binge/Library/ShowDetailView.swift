@@ -2,9 +2,10 @@
 //  ShowDetailView.swift
 //  Binge
 //
-//  One show: its seasons and episodes. Click an episode to play it; right-click
-//  to correct its details or show the file in Finder. (Milestone 3 adds
-//  watched marks and progress bars here.)
+//  One show: its seasons and episodes, with watched marks and progress bars.
+//  Click an episode to play it from where you left off; right-click to play
+//  it from the beginning, mark it watched or unwatched, correct its details
+//  or show the file in Finder. Each season's header can mark the whole season.
 //
 
 import AppKit
@@ -26,10 +27,13 @@ struct ShowDetailView: View {
                 .sorted { Self.seasonOrder($0.key, $1.key) }
             List {
                 ForEach(seasons, id: \.key) { season, episodes in
-                    Section(season == 0 ? "Specials" : "Season \(season)") {
+                    let title = season == 0 ? "Specials" : "Season \(season)"
+                    Section {
                         ForEach(episodes) { episode in
                             EpisodeRow(episode: episode, onEdit: { editing = episode })
                         }
+                    } header: {
+                        SeasonHeader(title: title, episodes: episodes)
                     }
                 }
             }
@@ -56,17 +60,18 @@ struct ShowDetailView: View {
     }
 }
 
-/// One episode in a season list. Click to play.
+/// One episode in a season list. Click to play (or resume).
 struct EpisodeRow: View {
     @Environment(Library.self) private var library
     @Environment(PlayerController.self) private var player
+    @Environment(WatchProgress.self) private var watch
     let episode: Episode
     var onEdit: () -> Void
 
     var body: some View {
         let playable = library.isPlayable(episode)
         Button {
-            library.play(episode, with: player)
+            watch.play(episode, with: player)
         } label: {
             HStack(spacing: 12) {
                 Text(numberText)
@@ -80,8 +85,15 @@ struct EpisodeRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                    if episode.isInProgress {
+                        ResumeProgressLine(episode: episode)
+                            .padding(.top, 2)
+                    }
                 }
                 Spacer()
+                if episode.isWatched {
+                    WatchedMark()
+                }
                 if episode.isManual {
                     Image(systemName: "pencil")
                         .foregroundStyle(.secondary)
@@ -98,15 +110,21 @@ struct EpisodeRow: View {
             .opacity(playable ? 1 : 0.55)
         }
         .buttonStyle(.plain)
-        .help(playable ? "Play \(episode.playerTitle)" : "")
+        .help(playable ? helpText : "")
         .contextMenu {
-            Button("Play") { library.play(episode, with: player) }
+            WatchMenuItems(episode: episode)
+            Divider()
             Button("Edit Episode Info…", action: onEdit)
             Button("Show in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([episode.url])
             }
             .disabled(!playable)
         }
+    }
+
+    private var helpText: String {
+        guard episode.isInProgress else { return "Play \(episode.playerTitle)" }
+        return "Resume \(episode.playerTitle) from \(TimeFormat.clock(ms: episode.positionMs))"
     }
 
     /// "3", or "1–2" for a double episode.

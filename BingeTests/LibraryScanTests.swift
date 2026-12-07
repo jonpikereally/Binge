@@ -134,6 +134,30 @@ struct LibraryScanTests {
         #expect(!renamed.isMissing)
     }
 
+    @Test func watchProgressFollowsARenamedFile() async throws {
+        let tv = try TempFolder()
+        defer { tv.delete() }
+        let original = try tv.add("Show/Season 1/Show.S01E01.mkv")
+        try tv.add("Show/Season 1/Show.S01E02.mkv")
+        let (library, errors) = makeLibrary()
+        let watch = WatchProgress(library: library, errors: errors, rules: { .standard })
+        await library.addFolder(tv.url)
+
+        // Watched 10 minutes of a 45-minute episode, as the player reports it.
+        watch.record(PlaybackSnapshot(url: original, reason: .closed, positionMs: 600_000,
+                                      durationMs: 2_700_000, didStart: true, reachedEnd: false))
+        let first = try #require(episode(library, named: "Show.S01E01.mkv"))
+        #expect(first.positionMs == 600_000)
+
+        try tv.move("Show/Season 1/Show.S01E01.mkv", to: "Show/S01/Show - S01E01 - Pilot.mkv")
+        await library.rescan()
+
+        let renamed = try #require(episode(library, named: "Show - S01E01 - Pilot.mkv"))
+        #expect(renamed.persistentModelID == first.persistentModelID)
+        #expect(renamed.positionMs == 600_000)
+        #expect(watch.startPoint(for: renamed) == 600_000)
+    }
+
     @Test func fileMovedToAnotherLibraryFolderKeepsItsRecord() async throws {
         let nas = try TempFolder("NAS TV")
         let local = try TempFolder("Local TV")

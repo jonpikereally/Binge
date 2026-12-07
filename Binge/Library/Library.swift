@@ -303,15 +303,17 @@ final class Library {
 
     // MARK: - Playing
 
-    /// Plays an episode, or explains why it can't (BG-201/202) when its folder is offline.
-    func play(_ episode: Episode, with player: PlayerController) {
+    /// Plays an episode from `startAtMs`, or explains why it can't (BG-201/202)
+    /// when its folder is offline. Views go through WatchProgress.play, which
+    /// works out where to resume.
+    func play(_ episode: Episode, with player: PlayerController, startAtMs: Int = 0) {
         let status = status(of: episode.folderPath)
         guard status.isReachable else {
             errors.report(status.errorCode ?? .folderOffline,
                           detail: "\(episode.path)\nLibrary folder: \(episode.folderPath)")
             return
         }
-        player.open(episode.url, title: episode.playerTitle)
+        player.open(episode.url, title: episode.playerTitle, startAtMs: startAtMs)
     }
 
     // MARK: - Helpers

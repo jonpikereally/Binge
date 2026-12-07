@@ -12,6 +12,7 @@ struct BingeCommands: Commands {
     let player: PlayerController
     let errors: ErrorCenter
     let library: Library
+    let watch: WatchProgress
 
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
@@ -19,7 +20,7 @@ struct BingeCommands: Commands {
         }
 
         CommandGroup(replacing: .newItem) {
-            OpenVideoMenuItem(player: player)
+            OpenVideoMenuItem(player: player, watch: watch)
             AddFolderMenuItem(library: library)
             Divider()
             Button("Rescan Library") {
@@ -37,13 +38,14 @@ struct BingeCommands: Commands {
 /// File → Open Video… (⌘O)
 private struct OpenVideoMenuItem: View {
     let player: PlayerController
+    let watch: WatchProgress
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Button("Open Video…") {
             openWindow(id: WindowID.main)
             if let url = VideoOpenPanel.chooseVideo() {
-                player.open(url)
+                watch.open(url, with: player)   // resumes if it's a library episode
             }
         }
         .keyboardShortcut("o")

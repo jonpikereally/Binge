@@ -2,9 +2,9 @@
 //  SettingsView.swift
 //  Binge
 //
-//  Binge → Settings… (⌘,). Milestone 2 has the Library tab: the folders
-//  Binge scans. Playback settings (watched threshold, autoplay) come with
-//  milestones 3 and 5.
+//  Binge → Settings… (⌘,).
+//    Library   the folders Binge scans
+//    Playback  when an episode counts as watched (autoplay comes in milestone 5)
 //
 
 import SwiftData
@@ -15,6 +15,8 @@ struct SettingsView: View {
         TabView {
             LibrarySettingsView()
                 .tabItem { Label("Library", systemImage: "folder") }
+            PlaybackSettingsView()
+                .tabItem { Label("Playback", systemImage: "play.rectangle") }
         }
         .frame(width: 600, height: 400)
     }
@@ -79,6 +81,49 @@ private struct LibrarySettingsView: View {
         } message: { _ in
             Text("Its shows disappear from Binge. The files themselves aren't touched, and if you add the folder again later its shows come back as they were.")
         }
+    }
+}
+
+/// When an episode counts as watched. ProgressRules reads these values.
+private struct PlaybackSettingsView: View {
+    @AppStorage(ProgressRules.percentKey) private var percent = ProgressRules.standard.watchedPercent
+    @AppStorage(ProgressRules.minutesKey) private var minutesLeft = ProgressRules.standard.watchedMinutesLeft
+
+    var body: some View {
+        Form {
+            Section {
+                Stepper(value: $percent, in: ProgressRules.percentRange) {
+                    LabeledContent("When this much has played", value: "\(percent)%")
+                }
+                Stepper(value: $minutesLeft, in: ProgressRules.minutesRange) {
+                    LabeledContent("Or when this much is left",
+                                   value: minutesLeft == 0 ? "Off" : "\(minutesLeft) min")
+                }
+            } header: {
+                Text("Mark an episode watched")
+            } footer: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Whichever comes first. The time-left rule skips end credits; it only counts once at least half the episode has played. Watched episodes start from the beginning next time; anything else resumes where you stopped.")
+                    Text("Changes apply the next time you watch. Episodes already marked stay as they are.")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section {
+                HStack {
+                    Spacer()
+                    Button("Restore Defaults") {
+                        percent = ProgressRules.standard.watchedPercent
+                        minutesLeft = ProgressRules.standard.watchedMinutesLeft
+                    }
+                    .disabled(percent == ProgressRules.standard.watchedPercent
+                              && minutesLeft == ProgressRules.standard.watchedMinutesLeft)
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

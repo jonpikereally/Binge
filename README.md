@@ -38,7 +38,8 @@ Binge/
   App/        entry point, menus, About panel, version/build info
   Player/     PlayerController (wraps VLCMediaPlayer), video view, controls, keyboard
   Library/    SwiftData models, EpisodeParser, LibraryScanner, Library, library screens
-  Settings/   Settings window (Library folders)
+  Progress/   ProgressRules (watched threshold, resume point), WatchProgress, progress views
+  Settings/   Settings window (Library folders, Playback)
   Errors/     ErrorCatalog.swift (every BG- code), error sheet, Error List window, log
   Support/    small helpers (time formatting, open panels)
 BingeTests/   Swift Testing tests + Fixtures/ (tiny sample MKV and a corrupt one)
@@ -56,7 +57,7 @@ scripts/      fetch-vlckit.sh, stamp-build.sh
   `EpisodeParserTests`; add one there first when teaching it a new style. Files it can't place go to
   **Unsorted**, where Fix… sets the show, season and episode by hand. Rescans keep hand-set details.
 - **File identity:** each file gets a fingerprint (SHA-256 of its size plus its first and last
-  64 KB), so a renamed or moved file keeps its record and, from milestone 3, its progress.
+  64 KB), so a renamed or moved file keeps its record and its watch progress.
 - **Nothing is wiped:** an unmounted NAS share, or one that suddenly looks empty, is shown as
   not connected (BG-201) and its shows stay, greyed out. Deleted files are only marked missing.
 - **Where it's stored:** `~/Library/Application Support/Binge/Library.store`. To try something on a
@@ -65,6 +66,19 @@ scripts/      fetch-vlckit.sh, stamp-build.sh
 ```bash
 open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
 ```
+
+## Watch progress
+
+- **Saved** every 5 seconds while playing, and when you pause, reach the end, go back to the library,
+  close the window, open another file or quit. A file closed before it started playing changes nothing.
+- **Watched** at 92 % or with 2 minutes left, whichever comes first (Settings → Playback changes both).
+  The minutes rule only counts past halfway, so short extras aren't marked straight away.
+  `ProgressRules.swift` has every rule; `ProgressRulesTests` checks them.
+- **Resume:** clicking an episode carries on where you stopped (not if that was in the first 10
+  seconds). "Resumed at 12:34 · Start Over" shows for the first 10 seconds. Watched episodes start
+  from the beginning. Opening a library file from Finder or File → Open Video… resumes too.
+- **By hand:** right-click an episode for Play from Beginning and Mark as Watched / Unwatched; each
+  season header's ⋯ menu marks the whole season.
 
 ## Error codes
 
@@ -107,7 +121,7 @@ Binge → About Binge shows all three. Before the first commit it shows build 0.
 
 1. ✅ Project + VLCKit playing a single file
 2. ✅ Library scanning + filename parsing
-3. Progress tracking + resume
+3. ✅ Progress tracking + resume
 4. Home screen rows
 5. Player polish + autoplay next
 6. Artwork (TMDB + frame grabs)

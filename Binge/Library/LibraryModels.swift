@@ -110,6 +110,21 @@ final class Episode {
     /// ("Fix…" in Unsorted, or Edit Episode Info). Scans then leave them alone.
     var isManual: Bool = false
 
+    // MARK: Watch progress (see ProgressRules and WatchProgress)
+
+    /// Where to carry on from, in milliseconds. 0 means from the start: never
+    /// played, stopped in the first few seconds, or finished.
+    var positionMs: Int = 0
+    /// The file's length as the player last reported it. 0 until it's played.
+    var durationMs: Int = 0
+    /// Played past the watched threshold, or marked watched by hand. Stays
+    /// set when you rewatch part of it, until you mark it unwatched.
+    var isWatched: Bool = false
+    /// When it first counted as watched.
+    var watchedAt: Date?
+    /// When it was last played, for "Continue Watching" (milestone 4).
+    var lastPlayedAt: Date?
+
     init(path: String, folderPath: String, fileSize: Int64, modifiedAt: Date,
          fingerprint: String?, addedAt: Date = .now) {
         self.path = path
@@ -141,6 +156,20 @@ final class Episode {
     var playerTitle: String {
         guard let show else { return (fileName as NSString).deletingPathExtension }
         return [show.title, seasonEpisodeLabel, title].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Partway through: a saved position and a known length.
+    var isInProgress: Bool { positionMs > 0 && durationMs > positionMs }
+
+    /// How far through the saved position is, 0…1.
+    var progressFraction: Double {
+        durationMs > 0 ? min(1, Double(positionMs) / Double(durationMs)) : 0
+    }
+
+    /// "12 min left", or "Under a minute left".
+    var timeLeftText: String {
+        let minutesLeft = (durationMs - positionMs) / 60_000
+        return minutesLeft < 1 ? "Under a minute left" : "\(minutesLeft) min left"
     }
 
     /// Sort order within a show: by season, then episode, then file name.

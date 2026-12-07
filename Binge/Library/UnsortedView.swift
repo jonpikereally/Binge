@@ -3,7 +3,8 @@
 //  Binge
 //
 //  Video files Binge couldn't place in a show, grouped by folder. Click one to
-//  play it, or Fix… to give it a show, season and episode by hand.
+//  play it (from where you left off), or Fix… to give it a show, season and
+//  episode by hand.
 //
 
 import SwiftData
@@ -12,6 +13,7 @@ import SwiftUI
 struct UnsortedView: View {
     @Environment(Library.self) private var library
     @Environment(PlayerController.self) private var player
+    @Environment(WatchProgress.self) private var watch
     @Query(filter: #Predicate<Episode> { $0.season == nil && !$0.isMissing }, sort: \Episode.path)
     private var files: [Episode]
     @State private var fixing: Episode?
@@ -47,7 +49,7 @@ struct UnsortedView: View {
         let playable = library.isPlayable(file)
         return HStack {
             Button {
-                library.play(file, with: player)
+                watch.play(file, with: player)
             } label: {
                 HStack {
                     Image(systemName: "film")
@@ -56,11 +58,13 @@ struct UnsortedView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer()
+                    WatchStateLabel(episode: file)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(playable ? "Play this file" : "")
+            .help(playable ? (file.isInProgress ? "Resume this file" : "Play this file") : "")
+            .contextMenu { WatchMenuItems(episode: file) }
 
             if !playable {
                 UnavailableBadge(code: library.status(of: file.folderPath).errorCode ?? .folderOffline)

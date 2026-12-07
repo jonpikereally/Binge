@@ -61,6 +61,9 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
     case scanFailed = "BG-204"
     case filesUnreadable = "BG-205"
 
+    // MARK: 3xx Watch progress
+    case progressSaveFailed = "BG-301"
+
     // MARK: 8xx Setup scripts (printed in Terminal, never shown in the app)
     case vlckitDownloadFailed = "BG-801"
     case vlckitChecksumMismatch = "BG-802"
@@ -91,6 +94,7 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
         case .folderOverlaps: "That folder is already in your library"
         case .scanFailed: "Couldn't finish scanning a library folder"
         case .filesUnreadable: "Some files couldn't be read"
+        case .progressSaveFailed: "Couldn't save your watch progress"
         case .vlckitDownloadFailed: "Couldn't download VLCKit"
         case .vlckitChecksumMismatch: "The VLCKit download didn't match"
         case .vlckitUnpackFailed: "Couldn't unpack VLCKit"
@@ -123,6 +127,8 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Something went wrong partway through scanning the folder, so some shows in it may be missing or out of date. Details shows the system's message."
         case .filesUnreadable:
             "Binge found these video files but couldn't read their first and last few kilobytes, which it uses to recognise a file after it's renamed or moved. They still play if they're readable later, but progress may not follow them if they're renamed."
+        case .progressSaveFailed:
+            "Binge couldn't write where you are in an episode, or which episodes you've watched, to its library file. Playback carries on, and Binge keeps trying every few seconds while you watch, but if it quits before a save works you may resume from an earlier point. This message only shows once until a save works again."
         case .vlckitDownloadFailed:
             "scripts/fetch-vlckit.sh couldn't download the VLCKit playback engine from download.videolan.org."
         case .vlckitChecksumMismatch:
@@ -161,6 +167,8 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Check the drive or network connection and click Rescan. If it keeps happening, click Copy Error Details and look at the message."
         case .filesUnreadable:
             "Check your Synology user can read every file in the shared folder (files copied in by another user sometimes can't be read), then click Rescan."
+        case .progressSaveFailed:
+            "Check your Mac's disk isn't full. If the message comes back after you free up space, quit and reopen Binge; if it still happens, Copy Error Details shows the system's message."
         case .vlckitDownloadFailed:
             "Check your internet connection and run scripts/fetch-vlckit.sh again. If VideoLAN moved the file, the URL at the top of the script needs updating."
         case .vlckitChecksumMismatch:

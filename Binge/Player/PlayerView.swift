@@ -4,7 +4,8 @@
 //
 //  The video with its controls on top. Click toggles play/pause,
 //  double-click toggles full screen, and the controls fade out after a few
-//  seconds without mouse movement while playing.
+//  seconds without mouse movement while playing. After resuming an episode,
+//  a "Start Over" button shows in the top corner for the first 10 seconds.
 //
 
 import AppKit
@@ -44,6 +45,14 @@ struct PlayerView: View {
                     .transition(.opacity)
             }
         }
+        .overlay(alignment: .topLeading) {
+            if let resumedFrom = player.resumedFromMs {
+                StartOverPill(resumedFromMs: resumedFrom) { player.startOver() }
+                    .padding(16)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: player.resumedFromMs == nil)
         .background(.black)
         .onContinuousHover { phase in
             if case .active = phase { showControls() }
@@ -89,5 +98,26 @@ struct PlayerView: View {
             withAnimation(.easeIn(duration: 0.4)) { controlsVisible = false }
             NSCursor.setHiddenUntilMouseMoves(true)
         }
+    }
+}
+
+/// "Resumed at 12:34 · Start Over", shown briefly after resuming an episode.
+private struct StartOverPill: View {
+    let resumedFromMs: Int
+    var onStartOver: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("Resumed at \(TimeFormat.clock(ms: resumedFromMs))")
+                .monospacedDigit()
+            Button("Start Over", action: onStartOver)
+                .help("Play this episode from the beginning")
+        }
+        .font(.callout)
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .environment(\.colorScheme, .dark)
     }
 }

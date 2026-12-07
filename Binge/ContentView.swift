@@ -13,6 +13,7 @@ struct ContentView: View {
     @Environment(PlayerController.self) private var player
     @Environment(ErrorCenter.self) private var errors
     @Environment(Library.self) private var library
+    @Environment(WatchProgress.self) private var watch
 
     /// Where you are in the library browser. Kept here, outside the browser,
     /// so you come back to the same show after watching an episode.
@@ -51,12 +52,13 @@ struct ContentView: View {
         }
     }
 
-    /// Plays a video, or adds a folder to the library.
+    /// Plays a video (resuming it if it's a library episode), or adds a
+    /// folder to the library.
     private func openOrAdd(_ url: URL) {
         if Self.isFolder(url) {
             Task { await library.addFolder(url) }
         } else {
-            player.open(url)
+            watch.open(url, with: player)
         }
     }
 

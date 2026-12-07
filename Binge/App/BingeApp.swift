@@ -3,8 +3,8 @@
 //  Binge
 //
 //  App entry point. Creates the long-lived objects (the error centre, the
-//  library database, the library and the player) and declares the windows:
-//  the main window, the Error List and Settings.
+//  library database, the library, the player and watch progress) and
+//  declares the windows: the main window, the Error List and Settings.
 //
 
 import SwiftData
@@ -21,6 +21,7 @@ struct BingeApp: App {
     @State private var errors: ErrorCenter
     @State private var player: PlayerController
     @State private var library: Library
+    @State private var watch: WatchProgress
     private let container: ModelContainer
 
     init() {
@@ -28,8 +29,13 @@ struct BingeApp: App {
         let container = LibraryDatabase.makeContainer(errors: errors)
         self.container = container
         _errors = State(initialValue: errors)
-        _player = State(initialValue: PlayerController(errors: errors))
-        _library = State(initialValue: Library(container: container, errors: errors))
+        let player = PlayerController(errors: errors)
+        let library = Library(container: container, errors: errors)
+        let watch = WatchProgress(library: library, errors: errors)
+        watch.attach(to: player)
+        _player = State(initialValue: player)
+        _library = State(initialValue: library)
+        _watch = State(initialValue: watch)
     }
 
     var body: some Scene {
@@ -38,12 +44,13 @@ struct BingeApp: App {
                 .environment(errors)
                 .environment(player)
                 .environment(library)
+                .environment(watch)
                 .modelContainer(container)
                 .frame(minWidth: 640, minHeight: 360)
         }
         .defaultSize(width: 1100, height: 680)
         .commands {
-            BingeCommands(player: player, errors: errors, library: library)
+            BingeCommands(player: player, errors: errors, library: library, watch: watch)
         }
 
         Window("Binge Error List", id: WindowID.errorList) {
