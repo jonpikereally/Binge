@@ -1,1 +1,1 @@
-New setting: Settings → Playback → "Click the video to play or pause". Turn it off and a click on the video only brings the controls back; double-click is still full screen.
+Previous and next episode buttons in the player controls (and Playback → Previous Episode). New setting: Settings → Playback → "Double-click the video to play or pause". With it on, full screen is the button in the controls, or F.
