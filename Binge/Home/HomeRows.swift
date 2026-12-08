@@ -58,13 +58,24 @@ enum HomeRows {
     /// the next in season and episode order, staying among the specials if
     /// this is a special and out of them if it isn't. Nil at the end.
     static func episode(after episode: Episode) -> Episode? {
+        neighbour(of: episode, step: 1)
+    }
+
+    /// The episode before this one, for Playback → Previous Episode, by the
+    /// same rules as `episode(after:)`. Nil at the start.
+    static func episode(before episode: Episode) -> Episode? {
+        neighbour(of: episode, step: -1)
+    }
+
+    private static func neighbour(of episode: Episode, step: Int) -> Episode? {
         guard let show = episode.show else { return nil }
         let isSpecial = episode.season == 0
         let sameKind = show.presentEpisodes.filter { ($0.season == 0) == isSpecial }
         guard let index = sameKind.firstIndex(where: { $0.persistentModelID == episode.persistentModelID }) else {
             return nil
         }
-        return sameKind.dropFirst(index + 1).first
+        let target = index + step
+        return sameKind.indices.contains(target) ? sameKind[target] : nil
     }
 
     /// What the Play button on a show's page plays: the episode you're

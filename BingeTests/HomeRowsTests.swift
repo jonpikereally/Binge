@@ -194,6 +194,15 @@ struct HomeRowsTests {
                 "Plays straight on, like a TV box set")
     }
 
+    @Test func thePreviousEpisodeGoesBackIntoTheLastSeason() throws {
+        let show = try makeShow("Office", [0: 2, 1: 2, 2: 2])
+        #expect(HomeRows.episode(before: try episode(show, 2, 1))?.seasonEpisodeLabel == "S1E2")
+        #expect(HomeRows.episode(before: try episode(show, 1, 2))?.seasonEpisodeLabel == "S1E1")
+        #expect(HomeRows.episode(before: try episode(show, 1, 1)) == nil, "Nothing before the first episode, not even specials")
+        #expect(HomeRows.episode(before: try episode(show, 0, 2))?.seasonEpisodeLabel == "Special 1")
+        #expect(HomeRows.episode(before: try episode(show, 0, 1)) == nil)
+    }
+
     // MARK: A show's Play button
 
     @Test func playButtonPrefersResumeThenNextThenTheStart() throws {

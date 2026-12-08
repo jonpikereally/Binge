@@ -125,6 +125,7 @@ private struct PlaybackSettingsView: View {
     @AppStorage(ProgressRules.minutesKey) private var minutesLeft = ProgressRules.standard.watchedMinutesLeft
     @AppStorage(PlaybackSettings.autoplayKey) private var autoplay = true
     @AppStorage(PlaybackSettings.clickToPauseKey) private var clickToPause = true
+    @AppStorage(PlaybackSettings.doubleClickToPauseKey) private var doubleClickToPause = false
 
     var body: some View {
         Form {
@@ -163,8 +164,10 @@ private struct PlaybackSettingsView: View {
             Section {
                 #if os(macOS)
                 Toggle("Click the video to play or pause", isOn: $clickToPause)
+                Toggle("Double-click the video to play or pause", isOn: $doubleClickToPause)
                 #else
                 Toggle("Tap the video to play or pause", isOn: $clickToPause)
+                Toggle("Double-tap the video to play or pause", isOn: $doubleClickToPause)
                 #endif
             } header: {
                 Text("Player")
@@ -173,6 +176,10 @@ private struct PlaybackSettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            // Only one of the two at a time, or a double-click would pause
+            // on the first click and play again on the second.
+            .onChange(of: clickToPause) { _, on in if on { doubleClickToPause = false } }
+            .onChange(of: doubleClickToPause) { _, on in if on { clickToPause = false } }
 
             Section {
                 HStack {
@@ -182,10 +189,11 @@ private struct PlaybackSettingsView: View {
                         minutesLeft = ProgressRules.standard.watchedMinutesLeft
                         autoplay = true
                         clickToPause = true
+                        doubleClickToPause = false
                     }
                     .disabled(percent == ProgressRules.standard.watchedPercent
                               && minutesLeft == ProgressRules.standard.watchedMinutesLeft
-                              && autoplay && clickToPause)
+                              && autoplay && clickToPause && !doubleClickToPause)
                 }
             }
         }
@@ -196,11 +204,17 @@ private struct PlaybackSettingsView: View {
 private extension PlaybackSettingsView {
     var clickToPauseFooter: String {
         #if os(macOS)
-        clickToPause
+        if doubleClickToPause {
+            return "A double-click on the video plays or pauses it, and a single click shows the controls. Full screen is the button in the controls, or F."
+        }
+        return clickToPause
             ? "A click on the video plays or pauses it. Double-click is full screen; Space also plays and pauses."
             : "A click on the video only shows the controls. Double-click is full screen; Space or the ▶︎ button plays and pauses."
         #else
-        clickToPause
+        if doubleClickToPause {
+            return "A double-tap on the video plays or pauses it, and a single tap shows the controls."
+        }
+        return clickToPause
             ? "A tap on the video plays or pauses it and shows the controls."
             : "A tap on the video only shows the controls; the ▶︎ button plays and pauses."
         #endif

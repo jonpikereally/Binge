@@ -3,7 +3,8 @@
 //  Binge
 //
 //  The video with its controls on top. Click toggles play/pause (unless
-//  that's turned off in Settings → Playback), double-click toggles full screen, and the controls fade out after a few
+//  that's turned off in Settings → Playback). Double-click toggles full
+//  screen, or play/pause if Settings → Playback says so. The controls fade out after a few
 //  seconds without mouse movement while playing. On the iPad a tap does the
 //  same as a click, there's no full screen (Binge already fills the screen),
 //  and a hardware keyboard's keys work as on the Mac. After resuming an episode,
@@ -22,6 +23,7 @@ struct PlayerView: View {
     @State private var hideTask: Task<Void, Never>?
     @State private var keyMonitor: Any?
     @AppStorage(PlaybackSettings.clickToPauseKey) private var clickToPause = true
+    @AppStorage(PlaybackSettings.doubleClickToPauseKey) private var doubleClickToPause = false
 
     /// How long the controls stay up after the mouse stops moving.
     private let controlsTimeout: Duration = .seconds(3)
@@ -34,7 +36,21 @@ struct PlayerView: View {
             Color.clear
                 .contentShape(Rectangle())
                 #if os(macOS)
-                .onTapGesture(count: 2) { toggleFullScreen() }
+                .onTapGesture(count: 2) {
+                    if doubleClickToPause {
+                        player.togglePlayPause()
+                        showControls()
+                    } else {
+                        toggleFullScreen()
+                    }
+                }
+                #else
+                // Only when wanted: a double-tap gesture makes every single
+                // tap wait to see whether a second one follows.
+                .gesture(doubleClickToPause ? TapGesture(count: 2).onEnded {
+                    player.togglePlayPause()
+                    showControls()
+                } : nil)
                 #endif
                 .onTapGesture {
                     if clickToPause { player.togglePlayPause() }

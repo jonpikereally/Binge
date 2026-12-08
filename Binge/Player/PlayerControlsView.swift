@@ -3,7 +3,7 @@
 //  Binge
 //
 //  The control bar over the bottom of the video: title, scrub bar with
-//  elapsed/remaining time, transport buttons, next episode, audio and
+//  elapsed/remaining time, transport buttons, previous and next episode, audio and
 //  subtitle tracks, volume and full screen.
 //
 
@@ -54,6 +54,22 @@ struct PlayerControlsView: View {
             .font(.callout)
 
             HStack(spacing: 22) {
+                let current = watch.episode(playing: player.currentURL)
+                let previous = current.flatMap(HomeRows.episode(before:))
+                let next = current.flatMap(HomeRows.episode(after:))
+
+                // Shown whenever an episode from the library is playing, and
+                // greyed out at either end of the show.
+                if current != nil {
+                    Button { if let previous { watch.play(previous, with: player) } } label: {
+                        Image(systemName: "backward.end.fill")
+                    }
+                    .disabled(previous == nil)
+                    .opacity(previous == nil ? 0.35 : 1)
+                    .help(previous.map { "Previous episode: \($0.playerTitle)" } ?? "No previous episode")
+                    .accessibilityLabel("Previous Episode")
+                }
+
                 Button { player.skip(seconds: -10) } label: {
                     Image(systemName: "gobackward.10")
                 }
@@ -71,11 +87,13 @@ struct PlayerControlsView: View {
                 }
                 .help("Forward 10 seconds (→)")
 
-                if let next = watch.episode(playing: player.currentURL).flatMap(HomeRows.episode(after:)) {
-                    Button { watch.play(next, with: player) } label: {
+                if current != nil {
+                    Button { if let next { watch.play(next, with: player) } } label: {
                         Image(systemName: "forward.end.fill")
                     }
-                    .help("Next episode: \(next.playerTitle)")
+                    .disabled(next == nil)
+                    .opacity(next == nil ? 0.35 : 1)
+                    .help(next.map { "Next episode: \($0.playerTitle)" } ?? "No next episode")
                     .accessibilityLabel("Next Episode")
                 }
 

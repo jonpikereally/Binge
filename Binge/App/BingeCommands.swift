@@ -150,7 +150,9 @@ private struct PlaybackMenuItems: View {
 
     var body: some View {
         let noMedia = !player.hasMedia
-        let next = watch.episode(playing: player.currentURL).flatMap(HomeRows.episode(after:))
+        let current = watch.episode(playing: player.currentURL)
+        let previous = current.flatMap(HomeRows.episode(before:))
+        let next = current.flatMap(HomeRows.episode(after:))
 
         Group {
             Button(player.isPlayingOrStarting ? "Pause" : "Play") { player.togglePlayPause() }
@@ -164,6 +166,10 @@ private struct PlaybackMenuItems: View {
         .disabled(noMedia)
 
         Divider()
+        Button("Previous Episode") {
+            if let previous { watch.play(previous, with: player) }
+        }
+        .disabled(previous == nil)
         Button("Next Episode") {
             if let next { watch.play(next, with: player) }
         }

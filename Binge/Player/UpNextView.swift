@@ -14,8 +14,13 @@ enum PlaybackSettings {
     /// Settings → Playback → "Play the next episode automatically".
     static let autoplayKey = "playback.autoplayNext"
     /// Settings → Playback → "Click the video to play or pause". When off, a
-    /// click only brings the controls back. Double-click is always full screen.
+    /// click only brings the controls back.
     static let clickToPauseKey = "playback.clickToPause"
+    /// Settings → Playback → "Double-click the video to play or pause". When
+    /// off, double-click is full screen on the Mac and does nothing on the
+    /// iPad. Turning it on turns click-to-pause off (and the other way round),
+    /// so one double-click never pauses and plays again.
+    static let doubleClickToPauseKey = "playback.doubleClickToPause"
     /// How long the up-next countdown runs.
     static let countdownSeconds = 10
 }
