@@ -5,7 +5,7 @@ Every error Binge shows has a code like `BG-101`. Find your code below to see wh
 **Getting help from an AI assistant:** click **Copy Error Details** on the error, then paste it into your assistant
 together with a link to this page (or its plain-text version:
 https://raw.githubusercontent.com/jonpikereally/Binge/main/ERRORS.md). The details include the code, what went wrong, and your Binge and
-macOS versions.
+macOS or iPadOS versions.
 
 Where errors show up:
 
@@ -18,7 +18,7 @@ Where errors show up:
   in a download) print their code in Terminal.
 - Every error is also logged to `~/Library/Logs/Binge/Binge.log`.
 
-The same list is inside Binge: **Help → Binge Error List**.
+The same list is inside Binge: **Help → Binge Error List** on the Mac, **Settings → Help** on the iPad.
 
 <!-- Generated from Binge/Errors/ErrorCatalog.swift by scripts/release.sh. Don't edit by hand. -->
 
@@ -41,6 +41,7 @@ The same list is inside Binge: **Help → Binge Error List**.
 | BG-203 | **That folder is already in your library.** The folder you picked is already a library folder, or is inside one, or contains one. Its shows would be scanned twice. | Nothing to fix: the shows are already in your library. To use a different folder, remove the existing one in Settings → Library first. |
 | BG-204 | **Couldn't finish scanning a library folder.** Something went wrong partway through scanning the folder, so some shows in it may be missing or out of date. Details shows the system's message. | Check the drive or network connection and click Rescan. If it keeps happening, click Copy Error Details and look at the message. |
 | BG-205 | **Some files couldn't be read.** Binge found these video files but couldn't read their first and last few kilobytes, which it uses to recognise a file after it's renamed or moved. They still play if they're readable later, but progress may not follow them if they're renamed. | Check your Synology user can read every file in the shared folder (files copied in by another user sometimes can't be read), then click Rescan. |
+| BG-206 | **The iPad no longer lets Binge into this library folder.** iPadOS only lets Binge into folders you picked in the Files picker, and Binge keeps that permission between launches. This time iPadOS wouldn't give it back, often because the NAS share was removed from the Files app or the folder was renamed or deleted. Its shows stay in your library, marked unavailable, with their progress kept. | In the Files app, check the NAS (or drive) is connected and the folder is still there. Then in Binge, open Settings → Library, tap Add Folder… and pick the same folder again. Its shows come back with their progress. |
 
 ## Watch progress and saved data (BG-3xx)
 
