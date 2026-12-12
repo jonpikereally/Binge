@@ -1,5 +1,5 @@
 {
-  "version": "1.3",
-  "url": "https://github.com/jonpikereally/Binge/releases/download/v1.3/Binge-1.3.zip",
-  "notes": "Profiles: everyone who watches gets their own Continue Watching, Next Up, watched marks, and audio and subtitle choices. Add people with the profile menu at the top right. Your progress so far is in a profile called \"Me\", which you can rename. With more than one profile, Binge asks who's watching when it opens."
+  "version": "1.4",
+  "url": "https://github.com/jonpikereally/Binge/releases/download/v1.4/Binge-1.4.zip",
+  "notes": "Keep watching while you browse: the player's Back button now shrinks a playing video into the corner of the library. Click it for full size, or the cross to stop. Series details from an AI assistant: open a show, click the \u22ef menu \u2192 Copy AI Instructions for This Series, and paste it to an assistant that can read the folder. It writes a binge.json there, and after a Rescan Binge shows its summaries, air dates, cast and episode titles."
 }
