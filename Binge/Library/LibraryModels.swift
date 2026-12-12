@@ -2,7 +2,8 @@
 //  LibraryModels.swift
 //  Binge
 //
-//  What Binge stores about your library (SwiftData). Three kinds of record:
+//  What Binge stores about your library (SwiftData). Three kinds of record
+//  (the people who watch are in Profiles/ProfileModels.swift):
 //
 //    LibraryFolder  a folder you added, on the Mac or a NAS share
 //    Show           one TV show, found from folder and file names
@@ -64,6 +65,9 @@ final class Show {
 
     @Relationship(deleteRule: .nullify, inverse: \Episode.show)
     var episodes: [Episode] = []
+    /// Other profiles' track choices for this show (the two above are the active one's).
+    @Relationship(deleteRule: .cascade, inverse: \SavedTracks.show)
+    var savedTracks: [SavedTracks] = []
 
     init(key: String, title: String, year: Int?, addedAt: Date = .now) {
         self.key = key
@@ -130,6 +134,7 @@ final class Episode {
     var isManual: Bool = false
 
     // MARK: Watch progress (see ProgressRules and WatchProgress)
+    // This is the active profile's. Everyone else's is in savedProgress.
 
     /// Where to carry on from, in milliseconds. 0 means from the start: never
     /// played, stopped in the first few seconds, or finished.
@@ -143,6 +148,10 @@ final class Episode {
     var watchedAt: Date?
     /// When it was last played, for "Continue Watching" (milestone 4).
     var lastPlayedAt: Date?
+
+    /// Other profiles' progress in this episode.
+    @Relationship(deleteRule: .cascade, inverse: \SavedProgress.episode)
+    var savedProgress: [SavedProgress] = []
 
     init(path: String, folderPath: String, fileSize: Int64, modifiedAt: Date,
          fingerprint: String?, addedAt: Date = .now) {
@@ -181,6 +190,9 @@ final class Episode {
     /// can be unknown if VLC never worked it out.)
     var isInProgress: Bool { positionMs > 0 && (durationMs == 0 || positionMs < durationMs) }
 
+    /// Whether the active profile has done anything with it.
+    var hasWatchHistory: Bool { positionMs > 0 || isWatched || watchedAt != nil || lastPlayedAt != nil }
+
     /// How far through the saved position is, 0…1 (0 when the length is unknown).
     var progressFraction: Double {
         durationMs > 0 ? min(1, Double(positionMs) / Double(durationMs)) : 0
@@ -214,7 +226,8 @@ final class Episode {
 /// Opens the store that holds the library.
 @MainActor
 enum LibraryDatabase {
-    static let schema = Schema([LibraryFolder.self, Show.self, Episode.self])
+    static let schema = Schema([LibraryFolder.self, Show.self, Episode.self,
+                                Profile.self, SavedProgress.self, SavedTracks.self])
 
     /// ~/Library/Application Support/Binge/Library.store, unless Binge was
     /// started with `--args -LibraryStorePath /some/file.store` to try things

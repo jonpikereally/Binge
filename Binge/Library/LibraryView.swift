@@ -78,12 +78,13 @@ private struct WelcomeView: View {
 
 // MARK: - Shared pieces
 
-/// Rescan and Add Folder buttons, with a spinner while scanning.
+/// The profile menu, then Rescan and Add Folder buttons, with a spinner while scanning.
 struct LibraryToolbar: ToolbarContent {
     @Environment(Library.self) private var library
 
     var body: some ToolbarContent {
         ToolbarItemGroup {
+            ProfileMenu()
             if library.isScanning {
                 ProgressView()
                     .controlSize(.small)

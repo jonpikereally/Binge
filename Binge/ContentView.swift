@@ -3,7 +3,7 @@
 //  Binge
 //
 //  The main window: the library browser, or the player while something is
-//  playing. Drop a video on the window (or open one with Binge) to play it;
+//  playing. With more than one profile it asks who's watching first. Drop a video on the window (or open one with Binge) to play it;
 //  drop or open a folder to add it to the library. On the iPad, Settings
 //  opens over this as a sheet (SettingsButton).
 //
@@ -15,6 +15,7 @@ struct ContentView: View {
     @Environment(ErrorCenter.self) private var errors
     @Environment(Library.self) private var library
     @Environment(WatchProgress.self) private var watch
+    @Environment(Profiles.self) private var profiles
 
     /// Where you are in the library browser. Kept here, outside the browser,
     /// so you come back to the same show after watching an episode.
@@ -39,9 +40,14 @@ struct ContentView: View {
                         .navigationBarTitleDisplayMode(.inline)
                 }
                 #endif
+            } else if profiles.needsChoice {
+                ProfilePickerView()
             } else {
                 LibraryView(path: $libraryPath)
             }
+        }
+        .onChange(of: profiles.active?.persistentModelID) {
+            libraryPath = []   // someone new starts on the home screen
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }

@@ -24,6 +24,8 @@ Needs a Mac with Apple silicon (M1 or later) and macOS 15 or newer.
   (e.g. `Severance/Season 1/Severance S01E02.mkv`).
 - **Watch:** Home shows **Continue Watching** and **Next Up**. Binge remembers where you stopped in every
   episode and offers the next one when an episode ends.
+- **Profiles:** add everyone who watches with the profile menu at the top right → Add or Edit Profiles….
+  Each person gets their own progress, and Binge asks who's watching when it opens.
 - **Player keys:** Space play/pause · ← → 10 seconds · ↓ ↑ 1 minute · F full screen · M mute. Click the
   video to play or pause (you can turn that off in Settings → Playback); double-click for full screen.
 - **Artwork (optional):** add a free TMDB key in Settings → Artwork for posters and episode stills.
@@ -157,7 +159,8 @@ Binge/
               ArtworkCache, the Keychain store, poster/still views
   Library/    SwiftData models, EpisodeParser, LibraryScanner, Library, library screens
   Progress/   ProgressRules (watched threshold, resume point), WatchProgress, progress views
-  Settings/   Settings window (Library folders, Playback, Artwork)
+  Profiles/   who's watching: the records, switching, the picker, toolbar menu and settings
+  Settings/   Settings window (Library folders, Profiles, Playback, Artwork)
   Errors/     ErrorCatalog.swift (every BG- code), error sheet, Error List window, log
   Support/    small helpers: time formatting, open panels and pickers, Platform (Mac/iPad
               differences), FolderAccess (the iPad's saved folder permissions)
@@ -272,6 +275,17 @@ open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store -TMDBTestSe
   from the beginning. Opening a library file from Finder or File → Open Video… resumes too.
 - **By hand:** right-click an episode for Play from Beginning and Mark as Watched / Unwatched; each
   season header's ⋯ menu marks the whole season.
+
+## Profiles
+
+- **Shared:** the library, artwork and settings. **Each person's own:** saved places, watched marks,
+  Continue Watching, Next Up, and audio and subtitle choices.
+- **First run:** Binge makes one profile, "Me", holding whatever progress was already there.
+- **Switching** stops the player (saving the place), then swaps progress in a single save: the active
+  person's lives on the `Episode` and `Show` records, everyone else's in `SavedProgress` and `SavedTracks`.
+  If the save fails, nothing changes (BG-302).
+- **No passwords**, and each Mac or iPad has its own profiles. A file opened from Finder while Binge is
+  asking who's watching counts for whoever watched last.
 
 ## Error codes
 

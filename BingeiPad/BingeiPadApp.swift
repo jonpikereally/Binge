@@ -25,6 +25,7 @@ struct BingeiPadApp: App {
     @State private var player: PlayerController
     @State private var library: Library
     @State private var watch: WatchProgress
+    @State private var profiles: Profiles
     @State private var artwork: Artwork
     @State private var settingsSheet = SettingsSheet()
     @Environment(\.scenePhase) private var scenePhase
@@ -45,6 +46,9 @@ struct BingeiPadApp: App {
         _player = State(initialValue: player)
         _library = State(initialValue: library)
         _watch = State(initialValue: watch)
+        let profiles = Profiles(library: library, errors: errors)
+        profiles.closePlayer = { [weak player] in player?.close() }
+        _profiles = State(initialValue: profiles)
         _artwork = State(initialValue: Artwork(
             library: library, errors: errors,
             cache: ArtworkCache(root: ArtworkCache.defaultRoot),
@@ -58,6 +62,7 @@ struct BingeiPadApp: App {
                 .environment(player)
                 .environment(library)
                 .environment(watch)
+                .environment(profiles)
                 .environment(artwork)
                 .environment(settingsSheet)
                 .modelContainer(container)
@@ -85,7 +90,7 @@ extension BingeiPadApp {
     /// Debug builds only, for trying Binge in the simulator without the Files
     /// picker: `-TestLibraryFolder <path>` adds a folder (simulator apps can
     /// read the Mac's disk), `-TestPlayFile <path>` plays a file, and
-    /// `-TestOpenSettings YES` opens Settings. Use with
+    /// `-TestAddProfile <name>` adds a profile, and `-TestOpenSettings YES` opens Settings. Use with
     /// `-LibraryStorePath <file>` to keep the test library apart.
     @MainActor
     func runTestLaunchArguments() async {
@@ -95,6 +100,9 @@ extension BingeiPadApp {
         }
         if let file = defaults.string(forKey: "TestPlayFile") {
             watch.open(URL(fileURLWithPath: file), with: player)
+        }
+        if let name = defaults.string(forKey: "TestAddProfile") {
+            profiles.add(name: name)
         }
         if defaults.bool(forKey: "TestOpenSettings") {
             settingsSheet.isShown = true

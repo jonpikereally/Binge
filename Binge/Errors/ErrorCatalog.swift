@@ -68,6 +68,7 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
 
     // MARK: 3xx Watch progress
     case progressSaveFailed = "BG-301"
+    case profileSaveFailed = "BG-302"
 
     // MARK: 5xx Artwork and TMDB
     case tmdbKeyRejected = "BG-501"
@@ -135,6 +136,7 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
         case .filesUnreadable: "Some files couldn't be read"
         case .folderAccessLost: "The iPad no longer lets Binge into this library folder"
         case .progressSaveFailed: "Couldn't save your watch progress"
+        case .profileSaveFailed: "Couldn't save the profile change"
         case .tmdbKeyRejected: "TMDB didn't accept your API key"
         case .tmdbUnreachable: "Couldn't reach TMDB"
         case .tmdbUnexpectedReply: "TMDB sent a reply Binge didn't understand"
@@ -199,6 +201,8 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "iPadOS only lets Binge into folders you picked in the Files picker, and Binge keeps that permission between launches. This time iPadOS wouldn't give it back, often because the NAS share was removed from the Files app or the folder was renamed or deleted. Its shows stay in your library, marked unavailable, with their progress kept."
         case .progressSaveFailed:
             "Binge couldn't write where you are in an episode, or which episodes you've watched, to its library file. Playback carries on, and Binge keeps trying every few seconds while you watch, but if it quits before a save works you may resume from an earlier point. This message only shows once until a save works again."
+        case .profileSaveFailed:
+            "Binge couldn't write a profile change (switching, adding, renaming or removing someone) to its library file, so it undid the change. Everyone's progress is as it was before."
         case .tmdbKeyRejected:
             "TMDB (The Movie Database, where Binge gets posters and episode stills) said the key in Settings → Artwork isn't valid. It may be mistyped, cut short when pasted, or revoked. Until it's fixed, Binge shows frames from your video files instead."
         case .tmdbUnreachable:
@@ -297,6 +301,8 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "In the Files app, check the NAS (or drive) is connected and the folder is still there. Then in Binge, open Settings → Library, tap Add Folder… and pick the same folder again. Its shows come back with their progress."
         case .progressSaveFailed:
             "Check your Mac's disk isn't full. If the message comes back after you free up space, quit and reopen Binge; if it still happens, Copy Error Details shows the system's message."
+        case .profileSaveFailed:
+            "Check your disk isn't full, then try the change again. If it still fails, quit and reopen Binge; Copy Error Details shows the system's message."
         case .tmdbKeyRejected:
             "On themoviedb.org, open Settings → API and copy either the API Key or the API Read Access Token (both work). Paste it into Binge → Settings → Artwork and click Save Key."
         case .tmdbUnreachable:

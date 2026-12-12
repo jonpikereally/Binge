@@ -4,6 +4,7 @@
 //
 //  Binge → Settings… (⌘,) on the Mac; the gear button on the iPad.
 //    Library   the folders Binge scans
+//    Profiles  who watches here (Profiles/ProfileViews.swift)
 //    Playback  when an episode counts as watched, and autoplaying the next one
 //    Artwork   the TMDB key and the artwork cache (ArtworkSettingsView.swift)
 //    About     iPad only: version, build and the error list, which the Mac
@@ -14,17 +15,27 @@ import SwiftData
 import SwiftUI
 
 struct SettingsView: View {
+    /// Remembered, and set by the profile menu to open the Profiles tab.
+    @AppStorage(SettingsTab.key) private var tab = SettingsTab.library
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             LibrarySettingsView()
                 .tabItem { Label("Library", systemImage: "folder") }
+                .tag(SettingsTab.library)
+            ProfilesSettingsView()
+                .tabItem { Label("Profiles", systemImage: "person.2") }
+                .tag(SettingsTab.profiles)
             PlaybackSettingsView()
                 .tabItem { Label("Playback", systemImage: "play.rectangle") }
+                .tag(SettingsTab.playback)
             ArtworkSettingsView()
                 .tabItem { Label("Artwork", systemImage: "photo.on.rectangle") }
+                .tag(SettingsTab.artwork)
             #if os(iOS)
             AboutSettingsView()
                 .tabItem { Label("About", systemImage: "info.circle") }
+                .tag(SettingsTab.about)
             #endif
         }
         #if os(macOS)

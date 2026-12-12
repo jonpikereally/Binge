@@ -5,8 +5,8 @@
 //  Binge
 //
 //  App entry point. Creates the long-lived objects (the error centre, the
-//  library database, the library, the player, watch progress, artwork and
-//  the updater) and declares the windows: the main window, the Error List
+//  library database, the library, the player, watch progress, profiles,
+//  artwork and the updater) and declares the windows: the main window, the Error List
 //  and Settings.
 //
 //  `Binge --print-error-list` prints the public ERRORS.md and quits
@@ -28,6 +28,7 @@ struct BingeApp: App {
     @State private var player: PlayerController
     @State private var library: Library
     @State private var watch: WatchProgress
+    @State private var profiles: Profiles
     @State private var artwork: Artwork
     @State private var updater: Updater
     private let container: ModelContainer
@@ -48,6 +49,9 @@ struct BingeApp: App {
         _player = State(initialValue: player)
         _library = State(initialValue: library)
         _watch = State(initialValue: watch)
+        let profiles = Profiles(library: library, errors: errors)
+        profiles.closePlayer = { [weak player] in player?.close() }
+        _profiles = State(initialValue: profiles)
         _artwork = State(initialValue: Self.makeArtwork(library: library, errors: errors))
         let updater = Updater(errors: errors)
         if !AppInfo.isRunningTests {
@@ -83,6 +87,7 @@ struct BingeApp: App {
                 .environment(player)
                 .environment(library)
                 .environment(watch)
+                .environment(profiles)
                 .environment(artwork)
                 .modelContainer(container)
                 .frame(minWidth: 640, minHeight: 360)
@@ -101,6 +106,7 @@ struct BingeApp: App {
         Settings {
             SettingsView()
                 .environment(errors)
+                .environment(profiles)
                 .environment(library)
                 .environment(artwork)
                 .modelContainer(container)
