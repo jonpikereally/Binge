@@ -324,6 +324,7 @@ final class Library {
             episode.isMissing = true
         }
 
+        numberExtras()
         deleteEmptyShows()
         save()
     }
@@ -357,7 +358,7 @@ final class Library {
 
         let entry = series.flatMap { file in
             file.entry(forFile: episode.path)
-                ?? parsed.flatMap { file.entry(season: $0.season, episode: $0.episode) }
+                ?? parsed.flatMap { $0.isExtra ? nil : file.entry(season: $0.season, episode: $0.episode) }
         }
         if episode.overview != entry?.overview { episode.overview = entry?.overview }
         if episode.airDate != entry?.airDate { episode.airDate = entry?.airDate }
@@ -377,9 +378,40 @@ final class Library {
         if let show, let series { apply(series, to: show) }
         if episode.show !== show { episode.show = show }
         if episode.season != parsed?.season { episode.season = parsed?.season }
-        if episode.number != parsed?.episode { episode.number = parsed?.episode }
+        // An extra keeps its number until numberExtras sorts them all.
+        if parsed?.isExtra != true, episode.number != parsed?.episode { episode.number = parsed?.episode }
         if episode.lastNumber != parsed?.lastEpisode { episode.lastNumber = parsed?.lastEpisode }
         if episode.title != parsed?.episodeTitle { episode.title = parsed?.episodeTitle }
+    }
+
+    /// Numbers each show's extras, which have no numbers of their own: by name,
+    /// after the specials that do. Adding a file can shift the others along,
+    /// which is harmless: progress belongs to the file, not the number.
+    private func numberExtras() {
+        let specials = fetch(Episode.self).filter { $0.season == 0 && !$0.isMissing && $0.show != nil }
+        for (_, ofShow) in Dictionary(grouping: specials, by: { $0.show?.persistentModelID }) {
+            let extras = ofShow.filter(isUnnumberedExtra)
+            guard !extras.isEmpty else { continue }
+            let taken = ofShow.filter { !isUnnumberedExtra($0) }.compactMap { $0.lastNumber ?? $0.number }
+            var next = (taken.max() ?? 0) + 1
+            for extra in extras.sorted(by: { $0.path.localizedStandardCompare($1.path) == .orderedAscending }) {
+                if extra.number != next { extra.number = next }
+                next += 1
+            }
+        }
+    }
+
+    /// Whether an episode got its place from being in an extras folder, not
+    /// by hand or from a binge.json.
+    private func isUnnumberedExtra(_ episode: Episode) -> Bool {
+        guard !episode.isManual else { return false }
+        switch seriesFiles.covering(episode.path, libraryFolder: episode.folderPath)?.result {
+        case .success(let file) where file.entry(forFile: episode.path) != nil: return false
+        case .failure where episode.number != nil: return false   // left as it was
+        default: break
+        }
+        return EpisodeParser.parse(LibraryPath.relative(episode.path, to: episode.folderPath),
+                                   libraryFolderName: (episode.folderPath as NSString).lastPathComponent)?.isExtra == true
     }
 
     /// Puts what a binge.json says about the series on its show.
@@ -429,6 +461,7 @@ final class Library {
         let trimmedTitle = title?.trimmingCharacters(in: .whitespaces)
         episode.title = (trimmedTitle?.isEmpty ?? true) ? nil : trimmedTitle
         episode.isManual = true
+        numberExtras()
         deleteEmptyShows()
         save()
     }
@@ -439,6 +472,7 @@ final class Library {
         var shows = ShowIndex(fetch(Show.self), context: context)
         applyParse(to: episode, relativePath: LibraryPath.relative(episode.path, to: episode.folderPath),
                    folderPath: episode.folderPath, shows: &shows)
+        numberExtras()
         deleteEmptyShows()
         save()
     }

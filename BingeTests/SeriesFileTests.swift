@@ -137,7 +137,8 @@ struct SeriesFileTests {
         try tv.remove("Shw/binge.json")
         await library.rescan()
         #expect(one.show?.title == "Shw" && one.overview == nil && one.airDate == nil && one.positionMs == 5_000)
-        #expect(try episode(library, "Making of.mkv").show == nil)
+        let extra = try episode(library, "Making of.mkv")
+        #expect(extra.show === one.show && extra.title == "Making of", "Back to being an extra, by its file name")
     }
 
     @Test func aDeletedFileClearsAShowThatKeepsItsName() async throws {

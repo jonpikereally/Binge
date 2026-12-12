@@ -193,7 +193,8 @@ swiftc -o /tmp/make-icon scripts/make-icon.swift && /tmp/make-icon Binge/Assets.
   dropping a folder on the window, or by opening one with Binge. They're rescanned at launch, when
   a NAS share mounts or unmounts, and with File → Rescan Library (⌘R).
 - **Parsing:** `EpisodeParser.swift` explains which names it understands (S01E02, 1x02,
-  "Season 1/Episode 2", season packs, specials and more). Every rule has an example in
+  "Season 1/Episode 2", season packs, specials and more). Videos in a show's Extras, Featurettes,
+  Interviews or similar folder go under its **Specials**, numbered by name. Every rule has an example in
   `EpisodeParserTests`; add one there first when teaching it a new style. Files it can't place go to
   **Unsorted**, where Fix… sets the show, season and episode by hand. Rescans keep hand-set details.
 - **File identity:** each file gets a fingerprint (SHA-256 of its size plus its first and last

@@ -85,6 +85,65 @@ struct LibraryScanTests {
         library.fetch(Episode.self).first { $0.fileName == fileName }
     }
 
+    @Test func extrasBecomeTheShowsSpecials() async throws {
+        let folder = try TempFolder("Larry's Show")   // the library folder is the show itself
+        defer { folder.delete() }
+        try folder.add("Season 1 (2000)/Larry's Show S01E01.avi")
+        try folder.add("Season 2/Larrys.Show.2000.S02E01.avi")
+        try folder.add("Specials/Larry's Show S00E01 Reunion.avi")
+        try folder.add("Extras/Larry's Show Extra - Interview (Part 10).avi")
+        try folder.add("Extras/Larry's Show Extra - Interview (Part 2).avi")
+        try folder.add("Extras/Larry's Show Extra - A Moment.avi")
+
+        let (library, _) = makeLibrary()
+        await library.addFolder(folder.url)
+        #expect(unsorted(library).isEmpty)
+        let shows = visibleShows(library).filter { $0.title == "Larry's Show" }
+        #expect(shows.count == 1)
+        func specials() -> [String] {
+            (shows.first?.presentEpisodes ?? []).filter { $0.season == 0 }
+                .map { "\($0.number ?? -1) \($0.title ?? "?")" }
+        }
+        let expected = ["1 Reunion", "2 A Moment", "3 Interview (Part 2)", "4 Interview (Part 10)"]
+        #expect(specials() == expected)
+
+        // A new extra shifts the numbers, but progress stays with its file.
+        let partTwo = try #require(episode(library, named: "Larry's Show Extra - Interview (Part 2).avi"))
+        partTwo.positionMs = 60_000
+        try folder.add("Extras/Larry's Show Extra - Bloopers.avi")
+        await library.rescan()
+        #expect(partTwo.number == 4)
+        #expect(partTwo.positionMs == 60_000)
+        #expect(partTwo.title == "Interview (Part 2)")
+
+        // Hand-set details win, and clearing them puts it back.
+        library.setManualInfo(for: partTwo, showName: "Larry's Show", season: 1, number: 9, title: nil)
+        await library.rescan()
+        #expect(partTwo.season == 1 && partTwo.number == 9)
+        library.clearManualInfo(for: partTwo)
+        #expect(partTwo.season == 0 && partTwo.number == 4)
+    }
+
+    /// Libraries from 1.4 and earlier made "(Part 1)" extras into shows of their own.
+    @Test func oldShowsMadeFromExtrasGoAway() async throws {
+        let folder = try TempFolder("Larry's Show")
+        defer { folder.delete() }
+        try folder.add("Season 1/Larry's Show S01E01.avi")
+        try folder.add("Extras/Larry's Show Extra - Interview (Part 1).avi")
+        let (library, _) = makeLibrary()
+        await library.addFolder(folder.url)
+        let extra = try #require(episode(library, named: "Larry's Show Extra - Interview (Part 1).avi"))
+        let old = Show(key: "larrys show extra interview", title: "Larry's Show Extra - Interview", year: nil)
+        library.context.insert(old)
+        extra.show = old
+        extra.season = 1
+        extra.isWatched = true
+
+        await library.rescan()
+        #expect(library.fetch(Show.self).map(\.title) == ["Larry's Show"])
+        #expect(extra.season == 0 && extra.number == 1 && extra.isWatched)
+    }
+
     @Test func groupsShowsSeasonsAndUnsorted() async throws {
         let tv = try TempFolder()
         defer { tv.delete() }

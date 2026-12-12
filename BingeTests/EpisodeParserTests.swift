@@ -20,9 +20,9 @@ struct ParserCase: Sendable, CustomTestStringConvertible {
 }
 
 private func episode(_ show: String, year: Int? = nil, _ season: Int, _ number: Int,
-                     last: Int? = nil, title: String? = nil) -> ParsedEpisode {
+                     last: Int? = nil, title: String? = nil, extra: Bool = false) -> ParsedEpisode {
     ParsedEpisode(showTitle: show, showYear: year, season: season, episode: number,
-                  lastEpisode: last, episodeTitle: title)
+                  lastEpisode: last, episodeTitle: title, isExtra: extra)
 }
 
 private func check(_ path: String, in library: String = "TV", _ expected: ParsedEpisode?) -> ParserCase {
@@ -106,7 +106,18 @@ struct EpisodeParserTests {
         // Unsorted: nothing to go on.
         check("Planet Earth/Planet Earth 1920x1080.mkv", nil),
         check("Movies/Inception (2010).mkv", nil),
-        check("Show/Extras/Making Of.mkv", nil),
+        check("Extras/Making Of.mkv", nil),
+
+        // Extras folders: specials of the show they're in, numbered later.
+        check("Show/Extras/Making Of.mkv", episode("Show", 0, 0, title: "Making Of", extra: true)),
+        check("Fargo Season 2/Featurettes/Gag.Reel.1080p.mkv", episode("Fargo", 0, 0, title: "Gag Reel", extra: true)),
+        check("Doctor Who (2005)/Extras/Doctor Who Extra - Pilot Commentary (Part 1).avi",
+              episode("Doctor Who", year: 2005, 0, 0, title: "Pilot Commentary (Part 1)", extra: true)),
+        check("Extras/Larry's Show Extra - Interviews - Part 2.avi", in: "Larry's Show",
+              episode("Larry's Show", 0, 0, title: "Interviews - Part 2", extra: true)),
+        // A full season and episode still wins, and so does the series called Extras.
+        check("Show/Extras/Show S00E03 Bloopers.mkv", episode("Show", 0, 3, title: "Bloopers")),
+        check("Extras/Season 1/Extras - Episode 2.mkv", episode("Extras", 1, 2)),
         check("Random clip.mkv", nil),
     ]
 

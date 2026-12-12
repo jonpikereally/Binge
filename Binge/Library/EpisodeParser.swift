@@ -16,6 +16,14 @@
 //       season folder.
 //  Anything else returns nil and goes to Unsorted.
 //
+//  Extras: a file in an extras folder ("Extras", "Featurettes", "Interviews"…)
+//  whose name doesn't give both a season and an episode is one of the show's
+//  Specials, titled from its file name. It has no number of its own, so the
+//  library numbers it (Library.numberExtras). The show is the folder the
+//  extras folder is in. At the top of a library folder, that's the library
+//  folder itself, but only if the file name starts with its name: otherwise
+//  the library folder could just be "TV".
+//
 //  Show name, first that applies:
 //    1. The nearest ordinary folder above the file, skipping season folders,
 //       per-episode release folders and extras folders. "TV/The Office/Season 1/…"
@@ -40,6 +48,8 @@ struct ParsedEpisode: Equatable, Sendable {
     /// The last episode of a double episode (S01E01E02 → 2).
     var lastEpisode: Int?
     var episodeTitle: String?
+    /// From an extras folder: a special with no number of its own (`episode` is 0).
+    var isExtra = false
 }
 
 enum EpisodeParser {
@@ -58,6 +68,7 @@ enum EpisodeParser {
         var showFolder: String?
         var packShow: String?
         var releaseShow: String?
+        var isInExtras = false
         walk: for name in folders.reversed() {
             switch classify(folder: name) {
             case .season(let number):
@@ -68,10 +79,23 @@ enum EpisodeParser {
             case .release(let show):
                 if releaseShow == nil { releaseShow = show }
             case .ignored:
-                continue
+                // "Extras/Season 1/…" is more likely the series called Extras.
+                if folderSeason == nil, Pattern.extrasFolder.matches(name) { isInExtras = true }
             case .plain:
                 showFolder = name
                 break walk
+            }
+        }
+
+        if isInExtras, Marker.full(in: base) == nil {
+            var showName = packShow
+            if let showFolder, packShow.map({ ShowName.related(showFolder, $0) }) ?? true { showName = showFolder }
+            if showName == nil, ShowName.startsWith(libraryFolderName, base) { showName = libraryFolderName }
+            if let showName {
+                let show = ShowName.clean(showName)
+                guard !show.title.isEmpty else { return nil }
+                return ParsedEpisode(showTitle: show.title, showYear: show.year, season: 0, episode: 0,
+                                     episodeTitle: EpisodeTitle.extra(base, showTitle: show.title), isExtra: true)
             }
         }
 
@@ -262,6 +286,13 @@ enum ShowName {
         return first == second || first.hasPrefix(second + " ") || second.hasPrefix(first + " ")
     }
 
+    /// Whether a file name starts with the show's name, as whole words.
+    static func startsWith(_ show: String, _ fileName: String) -> Bool {
+        let name = normalized(clean(show).title)
+        let file = normalized(separatorsToSpaces(fileName))
+        return !name.isEmpty && (file == name || file.hasPrefix(name + " "))
+    }
+
     /// Dots and underscores are word separators in scene-style names with no
     /// spaces ("The.Office.US"). With spaces, dots are kept ("Mr. Robot").
     static func separatorsToSpaces(_ text: String) -> String {
@@ -288,6 +319,18 @@ enum ShowName {
 
 /// Episode titles from the text after the marker.
 private enum EpisodeTitle {
+    /// "Show Extra - Pilot Commentary (Part 1)" → "Pilot Commentary (Part 1)".
+    /// Falls back to the whole file name if nothing is left.
+    static func extra(_ base: String, showTitle: String) -> String {
+        var text = ShowName.separatorsToSpaces(base)
+        if ShowName.startsWith(showTitle, base),
+           let name = text.range(of: showTitle, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) {
+            text = String(text[name.upperBound...])
+        }
+        text = Pattern.extraLabel.replace(in: text, with: "")
+        return clean(text, showTitle: showTitle) ?? ShowName.tidy(base)
+    }
+
     /// " - Diversity Day [1080p]" → "Diversity Day"; ".720p.HDTV.x264-GRP" → nil.
     static func clean(_ raw: String, showTitle: String) -> String? {
         let dotted = !raw.contains(" ")
@@ -345,7 +388,12 @@ struct Pattern: @unchecked Sendable {
     static let shortSeasonPackFolder = Pattern(#"^(.+?)[ ._-]+s(\d{1,2})(?![a-z0-9])"#)
     static let ignoredFolder = Pattern(#"^(?:extras?|featurettes?|behind[ ._-]the[ ._-]scenes|deleted[ ._-]scenes|interviews?|trailers?|bonus(?:[ ._-]features)?|shorts|subs|subtitles|(?:disc|disk|cd|dvd|vol|volume)[ ._-]*\d+)$"#)
 
+    /// The ignored folders that hold extras, rather than parts of a season.
+    static let extrasFolder = Pattern(#"^(?:extras?|featurettes?|behind[ ._-]the[ ._-]scenes|deleted[ ._-]scenes|interviews?|trailers?|bonus(?:[ ._-]features)?|shorts)$"#)
+
     // Names.
+    /// "Extra - " at the start of an extra's title.
+    static let extraLabel = Pattern(#"^[ ._-]*extras?\s*[-:]\s*"#)
     static let leadingTags = Pattern(#"^(?:\s*\[[^\]]*\]\s*)+"#)
     static let trailingYear = Pattern(#"^(.+?)[ ._-]*[(\[]?((?:19|20)\d{2})[)\]]?$"#)
     static let bracketed = Pattern(#"\[[^\]]*\]|\(\s*\)"#)
