@@ -9,6 +9,7 @@
 //  same as a click, there's no full screen (Binge already fills the screen),
 //  and a hardware keyboard's keys work as on the Mac. After resuming an episode,
 //  a "Start Over" button shows in the top corner for the first 10 seconds.
+//  Back goes to the library with the video still playing in the corner (MiniPlayerView).
 //  When an episode ends, the up-next card (UpNextView) offers the next one.
 //
 
@@ -118,11 +119,11 @@ struct PlayerView: View {
             // playback ends, which left a gap at the top of the library list.
             ToolbarItem(placement: .navigation) {
                 Button {
-                    player.close()
+                    player.leaveForLibrary()
                 } label: {
                     Label("Back to Library", systemImage: "chevron.backward")
                 }
-                .help("Stop and go back to the library")
+                .help("Back to the library. What's playing carries on in the corner")
             }
         }
     }

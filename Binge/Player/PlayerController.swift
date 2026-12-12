@@ -91,6 +91,16 @@ final class PlayerController: NSObject {
 
     var hasMedia: Bool { currentURL != nil }
 
+    /// True while the video is in the corner of the library (MiniPlayerView).
+    /// Opening a file always starts full size.
+    var isMinimized = false
+
+    /// Back to the library: what's playing carries on in the corner. Paused
+    /// or finished, there's nothing to carry on, so it closes.
+    func leaveForLibrary() {
+        if isPlayingOrStarting { isMinimized = true } else { close() }
+    }
+
     /// What the window and controls show: the episode's name when it came
     /// from the library, otherwise the file name without its extension.
     var title: String {
@@ -193,6 +203,7 @@ final class PlayerController: NSObject {
         // Save where the file that's playing now got to before replacing it.
         if hasMedia { sendSnapshot(.closed) }
         mediaPlayer.stop()
+        isMinimized = false
         currentURL = url
         displayTitle = title
         lengthMs = 0
@@ -228,6 +239,7 @@ final class PlayerController: NSObject {
         resumedFromMs = nil
         mediaPlayer.stop()
         mediaPlayer.media = nil
+        isMinimized = false
         currentURL = nil
         displayTitle = nil
         resetTracks()

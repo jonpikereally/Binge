@@ -3,7 +3,8 @@
 //  Binge
 //
 //  The main window: the library browser, or the player while something is
-//  playing. With more than one profile it asks who's watching first. Drop a video on the window (or open one with Binge) to play it;
+//  playing (in the corner of the browser if you go back to look around).
+//  With more than one profile it asks who's watching first. Drop a video on the window (or open one with Binge) to play it;
 //  drop or open a folder to add it to the library. On the iPad, Settings
 //  opens over this as a sheet (SettingsButton).
 //
@@ -28,7 +29,7 @@ struct ContentView: View {
         @Bindable var errors = errors
 
         Group {
-            if player.hasMedia {
+            if player.hasMedia && !player.isMinimized {
                 #if os(macOS)
                 PlayerView()
                     .navigationTitle(player.title)
@@ -45,6 +46,9 @@ struct ContentView: View {
             } else {
                 LibraryView(path: $libraryPath)
             }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if player.hasMedia && player.isMinimized { MiniPlayerView() }
         }
         .onChange(of: profiles.active?.persistentModelID) {
             libraryPath = []   // someone new starts on the home screen

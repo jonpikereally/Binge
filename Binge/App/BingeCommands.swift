@@ -181,7 +181,10 @@ private struct PlaybackMenuItems: View {
             Divider()
             Button(player.isMuted ? "Unmute" : "Mute") { player.toggleMute() }
             Divider()
-            Button("Back to Library") { player.close() }
+            Button(player.isMinimized ? "Full Player" : "Back to Library") {
+                if player.isMinimized { player.isMinimized = false } else { player.leaveForLibrary() }
+            }
+            Button("Stop") { player.close() }
         }
         .disabled(noMedia)
     }

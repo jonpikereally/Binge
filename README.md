@@ -26,6 +26,8 @@ Needs a Mac with Apple silicon (M1 or later) and macOS 15 or newer.
   episode and offers the next one when an episode ends.
 - **Profiles:** add everyone who watches with the profile menu at the top right → Add or Edit Profiles….
   Each person gets their own progress, and Binge asks who's watching when it opens.
+- **Keep watching while you browse:** the player's Back button shrinks the video into the corner of
+  the library, still playing. Click it for the full player, or ✕ to stop.
 - **Player keys:** Space play/pause · ← → 10 seconds · ↓ ↑ 1 minute · F full screen · M mute. Click the
   video to play or pause (you can turn that off in Settings → Playback); double-click for full screen.
 - **Series details from an AI assistant (optional):** open a show, click ⋯ → Copy AI Instructions for
@@ -232,8 +234,11 @@ open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
 
 - **Keys:** Space play/pause · ← → 10 seconds · ↓ ↑ 1 minute · F full screen · Esc leave full
   screen · M mute. They're handled in `PlayerKeyboard.swift` and never fire while you type in a field.
+- **Mini player:** going back while something plays keeps it going in the library's corner
+  (`MiniPlayerView`); if it's paused or finished, Back closes it. Playing another episode replaces it at
+  full size, and the next episode of an autoplaying show stays in the corner.
 - **Playback menu:** everything the controls do (play/pause, skips, Start Over, Next Episode, Audio ▸,
-  Subtitles ▸, Mute, Back to Library), greyed out when nothing is playing.
+  Subtitles ▸, Mute, Back to Library, Stop), greyed out when nothing is playing.
 - **Audio and subtitles:** the captions button in the controls, or Playback → Audio / Subtitles. Your
   last choice is remembered per show and picked again in its other episodes: the same track name if
   there is one, else the same title ("Commentary"), else the same language. Turning subtitles off

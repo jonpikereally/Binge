@@ -33,6 +33,7 @@ struct UnsortedView: View {
                     }
                 }
             }
+            MiniPlayerSpace()
         }
         .overlay {
             if files.isEmpty {

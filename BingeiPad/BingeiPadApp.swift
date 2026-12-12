@@ -101,6 +101,11 @@ extension BingeiPadApp {
         }
         if let file = defaults.string(forKey: "TestPlayFile") {
             watch.open(URL(fileURLWithPath: file), with: player)
+            // `-TestMinimize YES`: then shrink it into the corner.
+            if defaults.bool(forKey: "TestMinimize") {
+                try? await Task.sleep(for: .seconds(4))
+                player.leaveForLibrary()
+            }
         }
         if let name = defaults.string(forKey: "TestAddProfile") {
             profiles.add(name: name)

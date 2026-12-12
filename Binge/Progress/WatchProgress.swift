@@ -56,7 +56,13 @@ final class WatchProgress {
     }
 
     /// Plays a library episode, resuming where you left off unless `fromStart`.
+    /// The episode that's already playing in the corner just goes back to full size.
     func play(_ episode: Episode, with player: PlayerController, fromStart: Bool = false) {
+        if player.isMinimized, !fromStart, player.status != .ended,
+           self.episode(playing: player.currentURL)?.persistentModelID == episode.persistentModelID {
+            player.isMinimized = false
+            return
+        }
         library.play(episode, with: player, startAtMs: startPoint(for: episode, fromStart: fromStart),
                      tracks: trackPreference(for: episode))
     }

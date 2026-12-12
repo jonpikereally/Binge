@@ -39,7 +39,12 @@ struct UpNextOverlay: View {
             if player.status == .ended, !cancelled, let url = player.currentURL,
                let current = watch.episode(playing: url), let next = HomeRows.episode(after: current) {
                 UpNextCard(next: next, autoplay: autoplay,
-                           onPlay: { watch.play(next, with: player) },
+                           onPlay: {
+                               // Stays in the corner if that's where it was.
+                               let wasMinimized = player.isMinimized
+                               watch.play(next, with: player)
+                               player.isMinimized = wasMinimized && player.hasMedia
+                           },
                            onCancel: { cancelled = true })
                     .id(url)   // a fresh countdown for each episode
                     .transition(.move(edge: .trailing).combined(with: .opacity))

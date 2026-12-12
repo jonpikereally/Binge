@@ -40,6 +40,7 @@ struct ShowDetailView: View {
                         SeasonHeader(title: title, episodes: episodes)
                     }
                 }
+                MiniPlayerSpace()
             }
             .overlay {
                 if seasons.isEmpty {

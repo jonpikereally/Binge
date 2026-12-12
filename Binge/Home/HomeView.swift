@@ -100,6 +100,7 @@ struct HomeView: View {
                 .help("Give these files a show, season and episode by hand")
                 .homeRow()
             }
+            MiniPlayerSpace()
         }
         .listStyle(.plain)
         .overlay {

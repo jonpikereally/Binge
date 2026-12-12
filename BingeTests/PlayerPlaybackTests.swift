@@ -63,6 +63,42 @@ struct PlayerPlaybackTests {
         #expect((3_900...4_200).contains(player.lengthMs), "Length was \(player.lengthMs) ms")
     }
 
+    @Test func goingBackWhilePlayingCarriesOnInTheCorner() async throws {
+        let (player, errors, window) = makePlayer()
+        defer { player.close(); window.close() }
+
+        player.open(try fixture("sample-4s.mkv"))
+        #expect(await waitUntil { player.status == .playing && player.timeMs > 300 })
+        player.leaveForLibrary()
+        #expect(player.isMinimized && player.hasMedia)
+
+        // The video moves to another place in the window, as it does on screen.
+        let corner = NSView(frame: NSRect(x: 0, y: 0, width: 160, height: 90))
+        window.contentView?.addSubview(corner)
+        player.videoView.frame = corner.bounds
+        corner.addSubview(player.videoView)
+        let before = player.timeMs
+        #expect(await waitUntil { player.status == .playing && player.timeMs > before + 500 })
+        #expect(errors.current == nil)
+
+        // Paused, there's nothing to carry on.
+        player.isMinimized = false
+        player.togglePlayPause()
+        #expect(await waitUntil { player.status == .paused })
+        player.leaveForLibrary()
+        #expect(!player.hasMedia && !player.isMinimized)
+    }
+
+    @Test func openingAFileStartsFullSize() throws {
+        let (player, _, window) = makePlayer()
+        defer { player.close(); window.close() }
+        player.open(try fixture("sample-4s.mkv"))
+        player.leaveForLibrary()
+        #expect(player.isMinimized)
+        player.open(try fixture("sample-4s.mkv"))
+        #expect(!player.isMinimized)
+    }
+
     @Test func seekingMovesThePlayhead() async throws {
         let (player, _, window) = makePlayer()
         defer { player.close(); window.close() }
