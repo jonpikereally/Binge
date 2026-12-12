@@ -58,8 +58,7 @@ final class WatchProgress {
     /// Plays a library episode, resuming where you left off unless `fromStart`.
     /// The episode that's already playing in the corner just goes back to full size.
     func play(_ episode: Episode, with player: PlayerController, fromStart: Bool = false) {
-        if player.isMinimized, !fromStart, player.status != .ended,
-           self.episode(playing: player.currentURL)?.persistentModelID == episode.persistentModelID {
+        if player.isMinimized, !fromStart, player.status != .ended, isPlaying(episode, in: player) {
             player.isMinimized = false
             return
         }
@@ -116,6 +115,13 @@ final class WatchProgress {
         save()
     }
 
+    /// Remove from Continue Watching: forgets your place in this episode, so it
+    /// starts from the beginning next time. Whether it's watched doesn't change.
+    func removeFromContinueWatching(_ episode: Episode) {
+        episode.positionMs = 0
+        save()
+    }
+
     // MARK: - Tracks
 
     /// The show's remembered audio and subtitle choice, if any.
@@ -137,6 +143,11 @@ final class WatchProgress {
     func episode(playing url: URL?) -> Episode? {
         guard let url else { return nil }
         return cachedEpisode(for: url)
+    }
+
+    /// True if this episode is the one in the player, full size or in the corner.
+    func isPlaying(_ episode: Episode, in player: PlayerController) -> Bool {
+        self.episode(playing: player.currentURL)?.persistentModelID == episode.persistentModelID
     }
 
     // MARK: - Helpers

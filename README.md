@@ -221,7 +221,9 @@ open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
 ## Home screen
 
 - **Continue Watching:** episodes you're partway through, most recently played first, with a
-  progress bar. Click to resume.
+  progress bar. Click to resume. A show appears once for each episode you stopped partway. To take one
+  out, point at it and click ✕, or right-click → **Remove from Continue Watching** (touch and hold on
+  the iPad). That episode then starts from the beginning next time.
 - **Next Up:** for each show you've started, the first unwatched episode after the furthest one
   you've watched (rewatching an early episode doesn't send you back). Specials don't count. A show
   drops out when that episode is already in Continue Watching or you're caught up.

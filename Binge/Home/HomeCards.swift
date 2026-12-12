@@ -12,7 +12,8 @@ import SwiftUI
 // MARK: - Episode card
 
 /// One episode in Continue Watching or Next Up. Click to play (resuming if
-/// you're partway through); right-click for the watched marks and Go to Show.
+/// you're partway through); point at it for a ✕ that takes it out of Continue
+/// Watching; right-click for that, the watched marks and Go to Show.
 struct EpisodeCard: View {
     @Environment(Library.self) private var library
     @Environment(PlayerController.self) private var player
@@ -49,8 +50,22 @@ struct EpisodeCard: View {
             .opacity(playable ? 1 : 0.55)
         }
         .buttonStyle(.plain)
-        .onHover { isHovering = $0 }
         .help(helpText(playable: playable))
+        .overlay(alignment: .topTrailing) {
+            if isHovering && playable && episode.isInProgress && !watch.isPlaying(episode, in: player) {
+                Button { watch.removeFromContinueWatching(episode) } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(.white, .black.opacity(0.6))
+                        .padding(8)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Remove from Continue Watching. This episode will start from the beginning next time")
+                .accessibilityLabel("Remove from Continue Watching")
+            }
+        }
+        .onHover { isHovering = $0 }
         .contextMenu {
             WatchMenuItems(episode: episode)
             if let onGoToShow {

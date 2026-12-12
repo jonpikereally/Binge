@@ -189,6 +189,25 @@ struct WatchProgressTests {
         #expect(episode.positionMs == 0)
     }
 
+    @Test func removingFromContinueWatchingOnlyForgetsThatPlace() throws {
+        let (watch, library, _) = make()
+        let first = addEpisode(library, "Show.S01E01.mkv")
+        let second = addEpisode(library, "Show.S01E02.mkv")
+        watch.record(snapshot(first, at: 12 * 60_000))
+        watch.record(snapshot(second, at: 20 * 60_000))
+        first.isWatched = true   // seen before, partway through again
+        #expect(HomeRows.continueWatching(from: [first, second]).count == 2)
+
+        watch.removeFromContinueWatching(first)
+        #expect(HomeRows.continueWatching(from: [first, second]).map(\.path) == [second.path])
+        #expect(first.isWatched, "Still counts as watched")
+        #expect(watch.startPoint(for: first) == 0)
+        #expect(second.positionMs > 0)
+
+        let saved = try ModelContext(library.container).fetch(FetchDescriptor<Episode>())
+        #expect(saved.filter { $0.positionMs > 0 }.count == 1)
+    }
+
     @Test func markAWholeSeason() throws {
         let (watch, library, _) = make()
         let season = (1...4).map { addEpisode(library, "Show.S01E0\($0).mkv") }

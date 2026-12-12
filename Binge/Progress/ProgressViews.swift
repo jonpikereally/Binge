@@ -76,6 +76,10 @@ struct WatchMenuItems: View {
             Button("Play") { watch.play(episode, with: player) }
         }
         Divider()
+        // Not while it's playing: the next save would put it straight back.
+        if episode.isInProgress && !watch.isPlaying(episode, in: player) {
+            Button("Remove from Continue Watching") { watch.removeFromContinueWatching(episode) }
+        }
         if !episode.isWatched {
             Button("Mark as Watched") { watch.setWatched(true, for: [episode]) }
         }
