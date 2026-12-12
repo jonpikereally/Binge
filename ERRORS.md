@@ -48,6 +48,7 @@ The same list is inside Binge: **Help → Binge Error List** on the Mac, **Setti
 | Code | What happened | What to try |
 |---|---|---|
 | BG-301 | **Couldn't save your watch progress.** Binge couldn't write where you are in an episode, or which episodes you've watched, to its library file. Playback carries on, and Binge keeps trying every few seconds while you watch, but if it quits before a save works you may resume from an earlier point. This message only shows once until a save works again. | Check your Mac's disk isn't full. If the message comes back after you free up space, quit and reopen Binge; if it still happens, Copy Error Details shows the system's message. |
+| BG-302 | **Couldn't save the profile change.** Binge couldn't write a profile change (switching, adding, renaming or removing someone) to its library file, so it undid the change. Everyone's progress is as it was before. | Check your disk isn't full, then try the change again. If it still fails, quit and reopen Binge; Copy Error Details shows the system's message. |
 
 ## Artwork and TMDB (BG-5xx)
 
