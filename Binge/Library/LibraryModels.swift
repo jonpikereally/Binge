@@ -63,6 +63,16 @@ final class Show {
     var tmdbPosterPath: String?
     var tmdbSearchedAt: Date?
 
+    /// From the show's binge.json, if it has one (see SeriesFile): where that
+    /// file is, and what it says. Genres and cast are joined with commas.
+    var seriesFilePath: String?
+    var overview: String?
+    var genres: String?
+    var network: String?
+    var cast: String?
+    /// The poster picture's full path.
+    var posterPath: String?
+
     @Relationship(deleteRule: .nullify, inverse: \Episode.show)
     var episodes: [Episode] = []
     /// Other profiles' track choices for this show (the two above are the active one's).
@@ -128,6 +138,10 @@ final class Episode {
     var lastNumber: Int?
     /// Episode title from the file name, e.g. "Diversity Day", if it had one.
     var title: String?
+
+    /// From the show's binge.json: what it's about, and "2009-09-17".
+    var overview: String?
+    var airDate: String?
 
     /// True once you've set the show, season and episode by hand
     /// ("Fix…" in Unsorted, or Edit Episode Info). Scans then leave them alone.

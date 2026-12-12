@@ -2,7 +2,8 @@
 //  LibraryScanner.swift
 //  Binge
 //
-//  Walks one library folder and lists its video files. File system work only,
+//  Walks one library folder and lists its video files, and reads any
+//  binge.json series files on the way (SeriesFile.swift). File system work only,
 //  run off the main thread; deciding what the files mean (shows, moves,
 //  missing files) is Library's job.
 //
@@ -41,7 +42,8 @@ struct KnownFile: Sendable {
 /// How scanning one library folder went.
 enum FolderScanResult: Sendable {
     /// `unreadable`: files and subfolders that couldn't be read.
-    case scanned(files: [ScannedFile], unreadable: [String], remountURL: String?)
+    case scanned(files: [ScannedFile], unreadable: [String], remountURL: String?,
+                 seriesFiles: [ScannedSeriesFile] = [])
     /// The folder isn't there: NAS off, share not mounted, drive unplugged.
     case offline
     /// The folder is there but Binge may not look inside.
@@ -136,6 +138,7 @@ enum LibraryScanner {
         }
 
         var files: [ScannedFile] = []
+        var seriesFiles: [ScannedSeriesFile] = []
         for case let url as URL in walker {
             guard let values = try? url.resourceValues(forKeys: Set(keys)) else {
                 problems.add(url.path(percentEncoded: false))
@@ -144,6 +147,10 @@ enum LibraryScanner {
             let name = url.lastPathComponent
             if values.isDirectory == true {
                 if skippedFolders.contains(name.lowercased()) { walker.skipDescendants() }
+                continue
+            }
+            if values.isRegularFile == true, name.lowercased() == SeriesFile.fileName {
+                seriesFiles.append(.load(path: folderPath + "/" + relativePath(of: url), size: values.fileSize ?? 0))
                 continue
             }
             guard values.isRegularFile == true,
@@ -171,7 +178,8 @@ enum LibraryScanner {
         }
 
         let remount = try? root.resourceValues(forKeys: [.volumeURLForRemountingKey]).volumeURLForRemounting
-        return .scanned(files: files, unreadable: problems.items, remountURL: remount?.absoluteString)
+        return .scanned(files: files, unreadable: problems.items, remountURL: remount?.absoluteString,
+                        seriesFiles: seriesFiles)
     }
 
     /// "show.s01e01.sample.mkv", "Sample.mkv" and the like.

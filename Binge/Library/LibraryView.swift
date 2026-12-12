@@ -126,6 +126,35 @@ struct UnavailableBadge: View {
     }
 }
 
+/// A binge.json Binge can't use, with what's wrong behind Details.
+struct SeriesFileProblemRow: View {
+    @Environment(ErrorCenter.self) private var errors
+    let path: String
+    let message: String
+
+    var body: some View {
+        let folder = ((path as NSString).deletingLastPathComponent as NSString).lastPathComponent
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("The binge.json in “\(folder)” has a mistake in it")
+                    .font(.headline)
+                Text("Its shows keep the details they had until it's fixed. Error \(ErrorCode.seriesFileInvalid.rawValue).")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Details") {
+                errors.report(.seriesFileInvalid, detail: "\(path)\n\(message)")
+            }
+            .help("Show what's wrong, with Copy Error Details to paste to your AI assistant")
+        }
+        .padding(.vertical, 4)
+        .help(ErrorHelp.tooltip(for: .seriesFileInvalid))
+    }
+}
+
 /// A library folder with a problem: what's wrong, its error code, and what you can do.
 struct FolderProblemRow: View {
     @Environment(Library.self) private var library

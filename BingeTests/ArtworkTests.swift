@@ -97,6 +97,21 @@ final class ArtworkTests {
         stub.paths.filter { $0 == "/3/search/tv" }.count
     }
 
+    // MARK: A poster named in binge.json
+
+    @Test func aSeriesFilePosterComesFirst() async throws {
+        let show = makeShow()
+        let file = URL.temporaryDirectory.appending(path: "poster-\(UUID().uuidString).jpg")
+        try testJPEG(width: 1000, height: 1500, gray: 0.5).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        show.posterPath = file.path(percentEncoded: false)
+        let artwork = makeArtwork(key: nil, doctorWhoTMDB())
+        #expect(await artwork.poster(for: show)?.source == .seriesFile)
+
+        try FileManager.default.removeItem(at: file)
+        #expect(await artwork.poster(for: show)?.source == .frame, "Gone from the folder: back to the usual pictures")
+    }
+
     // MARK: No key
 
     @Test func withoutAKeyThePosterIsAFrameGrabbedOnce() async throws {

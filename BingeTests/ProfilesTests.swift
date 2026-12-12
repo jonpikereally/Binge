@@ -194,6 +194,7 @@ struct ProfilesTests {
         let profiles = Profiles(library: library, errors: errors)
         let episode = try #require(try library.context.fetch(FetchDescriptor<Episode>()).first)
         #expect(episode.positionMs == 123_000 && episode.isWatched)
+        #expect(episode.overview == nil && episode.show?.overview == nil)
         #expect(episode.show?.title == "Show")
         #expect(profiles.active?.name == "Me")
 

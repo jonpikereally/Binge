@@ -3,7 +3,8 @@
 //  Binge
 //
 //  Finds a picture for each show (a poster) and each episode (a still).
-//  For each one, in order:
+//  A poster named in the show's binge.json comes first. Otherwise, for each
+//  one, in order:
 //
 //    1. already in memory this session;
 //    2. saved from TMDB earlier (ArtworkCache);
@@ -94,6 +95,7 @@ final class Artwork {
 
     /// The show's poster, or nil when there's nothing to show yet.
     func poster(for show: Show) async -> ArtworkImage? {
+        if let own = await seriesFilePoster(for: show) { return own }
         let id = show.key
         return await load(.poster, id: id, tmdb: { client in
             guard let match = try await self.match(for: show, client: client),
@@ -105,6 +107,24 @@ final class Artwork {
             guard let first = episodes.first(where: { ($0.season ?? 0) > 0 }) ?? episodes.first else { return nil }
             return await self.frames.grab(first.url, at: 0.33)
         })
+    }
+
+    /// The picture the show's binge.json names, or the copy saved from it
+    /// while its folder isn't connected.
+    private func seriesFilePoster(for show: Show) async -> ArtworkImage? {
+        guard let path = show.posterPath else { return nil }
+        let id = path
+        guard show.presentEpisodes.contains(where: { library.isPlayable($0) }) else {
+            return await read(.poster, id: id, source: .seriesFile)
+        }
+        let maxPixels = 750
+        let data = await Task.detached { () -> Data? in
+            guard let original = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
+            return ImageData.downscaled(original, maxPixels: maxPixels)
+        }.value
+        guard let data, let image = PlatformImage(data: data) else { return nil }
+        await write(data, .poster, id: id, source: .seriesFile)
+        return ArtworkImage(image: image, source: .seriesFile)
     }
 
     /// The episode's still, or nil when there's nothing to show yet.

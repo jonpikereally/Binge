@@ -65,6 +65,8 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
     case scanFailed = "BG-204"
     case filesUnreadable = "BG-205"
     case folderAccessLost = "BG-206"
+    case seriesFileInvalid = "BG-207"
+    case seriesGuideUnavailable = "BG-208"
 
     // MARK: 3xx Watch progress
     case progressSaveFailed = "BG-301"
@@ -135,6 +137,8 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
         case .scanFailed: "Couldn't finish scanning a library folder"
         case .filesUnreadable: "Some files couldn't be read"
         case .folderAccessLost: "The iPad no longer lets Binge into this library folder"
+        case .seriesFileInvalid: "A series file (binge.json) has a mistake in it"
+        case .seriesGuideUnavailable: "Couldn't copy the AI instructions"
         case .progressSaveFailed: "Couldn't save your watch progress"
         case .profileSaveFailed: "Couldn't save the profile change"
         case .tmdbKeyRejected: "TMDB didn't accept your API key"
@@ -199,6 +203,10 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Binge found these video files but couldn't read their first and last few kilobytes, which it uses to recognise a file after it's renamed or moved. They still play if they're readable later, but progress may not follow them if they're renamed."
         case .folderAccessLost:
             "iPadOS only lets Binge into folders you picked in the Files picker, and Binge keeps that permission between launches. This time iPadOS wouldn't give it back, often because the NAS share was removed from the Files app or the folder was renamed or deleted. Its shows stay in your library, marked unavailable, with their progress kept."
+        case .seriesFileInvalid:
+            "Binge found a binge.json, the optional file that describes a series and its episodes, but couldn't use it. The details list what's wrong and where. Until it's fixed, shows keep the details they had, and new files go by their file names."
+        case .seriesGuideUnavailable:
+            "Binge copies instructions for an AI assistant to write a series' binge.json. It couldn't: either its own copy of the instructions is missing, or the show's files share a folder with other shows, so one binge.json there would claim them all."
         case .progressSaveFailed:
             "Binge couldn't write where you are in an episode, or which episodes you've watched, to its library file. Playback carries on, and Binge keeps trying every few seconds while you watch, but if it quits before a save works you may resume from an earlier point. This message only shows once until a save works again."
         case .profileSaveFailed:
@@ -299,6 +307,10 @@ enum ErrorCode: String, CaseIterable, Identifiable, Sendable {
             "Check your Synology user can read every file in the shared folder (files copied in by another user sometimes can't be read), then click Rescan."
         case .folderAccessLost:
             "In the Files app, check the NAS (or drive) is connected and the folder is still there. Then in Binge, open Settings → Library, tap Add Folder… and pick the same folder again. Its shows come back with their progress."
+        case .seriesFileInvalid:
+            "Click Copy Error Details and paste them to the AI assistant that wrote the file, and ask it to fix binge.json. Then click Rescan. Or delete the binge.json to go back to file names."
+        case .seriesGuideUnavailable:
+            "If the show shares a folder with others, move its files into a folder of their own and click Rescan (progress is kept). Otherwise reinstall Binge, or copy the instructions from SeriesFileGuide.md on Binge's GitHub page."
         case .progressSaveFailed:
             "Check your Mac's disk isn't full. If the message comes back after you free up space, quit and reopen Binge; if it still happens, Copy Error Details shows the system's message."
         case .profileSaveFailed:

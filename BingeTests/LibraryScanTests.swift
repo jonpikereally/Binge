@@ -16,7 +16,7 @@ import Testing
 @testable import Binge
 
 /// A temporary library folder called "TV" (or another name) full of small fake videos.
-private struct TempFolder {
+struct TempFolder {
     let url: URL
     /// The folder's path as the library stores it.
     var path: String { LibraryPath.normalized(url) }

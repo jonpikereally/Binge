@@ -74,6 +74,12 @@ struct ContentView: View {
         #endif
         .task {
             await library.scanOnLaunch()
+            #if DEBUG && os(iOS)
+            // `-TestOpenShow <key>` opens a show's page (see BingeiPadApp).
+            if let key = UserDefaults.standard.string(forKey: "TestOpenShow") {
+                libraryPath = [.show(key: key)]
+            }
+            #endif
         }
         .onDisappear {
             // Closing the main window stops playback.

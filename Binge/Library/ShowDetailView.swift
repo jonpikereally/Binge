@@ -73,7 +73,7 @@ private struct ShowHeader: View {
     var body: some View {
         let episodes = show.presentEpisodes
         let watched = episodes.filter(\.isWatched).count
-        HStack(alignment: .center, spacing: 18) {
+        HStack(alignment: .top, spacing: 18) {
             ShowPoster(show: show, titleFont: .caption)
                 .aspectRatio(2 / 3, contentMode: .fit)
                 .frame(width: 84)
@@ -85,6 +85,24 @@ private struct ShowHeader: View {
                      : watched == episodes.count ? "\(show.countsText) · all watched"
                      : "\(show.countsText) · \(watched) watched")
                     .foregroundStyle(.secondary)
+                if let about = [show.genres, show.network].compactMap({ $0 }).joined(separator: " · ").nonEmpty {
+                    Text(about)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                if let overview = show.overview {
+                    Text(overview)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 680, alignment: .leading)
+                        .padding(.top, 4)
+                }
+                if let cast = show.cast {
+                    Text("With \(cast)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 680, alignment: .leading)
+                }
                 if let target = HomeRows.playTarget(in: show) {
                     Button {
                         watch.play(target, with: player)
@@ -102,9 +120,63 @@ private struct ShowHeader: View {
                 }
             }
             Spacer()
+            #if os(macOS)
+            SeriesFileMenu(show: show)
+            #endif
         }
         .padding(.vertical, 8)
     }
+}
+
+#if os(macOS)
+/// The ⋯ menu on a show's page: having an AI assistant write its binge.json.
+private struct SeriesFileMenu: View {
+    @Environment(Library.self) private var library
+    @Environment(ErrorCenter.self) private var errors
+    let show: Show
+    @State private var copied = false
+
+    var body: some View {
+        Menu {
+            Button("Copy AI Instructions for This Series", action: copyInstructions)
+            if let path = show.seriesFilePath {
+                Button("Show binge.json in Finder") {
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                }
+            }
+        } label: {
+            Image(systemName: copied ? "checkmark.circle" : "ellipsis.circle")
+                .font(.title2)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(copied ? "Copied. Paste it to an AI assistant that can read the folder, then Rescan (⌘R)"
+              : "Get summaries, air dates and titles from an AI assistant")
+        .accessibilityLabel("Series details")
+    }
+
+    private func copyInstructions() {
+        guard let folder = SeriesFileGuide.folder(for: show, allEpisodes: library.fetch(Episode.self)) else {
+            errors.report(.seriesGuideUnavailable, detail: "“\(show.title)” shares its folder with other shows.")
+            return
+        }
+        guard let guide = SeriesFileGuide.text else {
+            errors.report(.seriesGuideUnavailable, detail: "SeriesFileGuide.md isn't in the app.")
+            return
+        }
+        Clipboard.copy(SeriesFileGuide.prompt(folder: folder, guide: guide))
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            copied = false
+        }
+    }
+}
+#endif
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
 }
 
 /// One episode in a season list. Click to play (or resume).
@@ -131,11 +203,23 @@ struct EpisodeRow: View {
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(episode.title ?? "Episode \(numberText)")
-                    Text(episode.fileName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                    if let aired = episode.airDate.flatMap(SeriesDate.display) {
+                        Text(aired)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    if let overview = episode.overview {
+                        Text(overview)
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                    } else {
+                        Text(episode.fileName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
                     if episode.isInProgress {
                         ResumeProgressLine(episode: episode)
                             .padding(.top, 2)

@@ -36,13 +36,20 @@ struct HomeView: View {
         let visible = visibleShows
         let continueWatching = HomeRows.continueWatching(from: partway)
         let nextUp = HomeRows.nextUp(from: visible)
+        let seriesProblems = library.seriesFileProblems
         let problems = folders.filter { library.status(of: $0.path).errorCode != nil }
 
         List {
-            if !problems.isEmpty {
+            if !problems.isEmpty || !seriesProblems.isEmpty {
                 VStack(spacing: 8) {
                     ForEach(problems) { folder in
                         FolderProblemRow(folder: folder)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 4)
+                            .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    ForEach(seriesProblems, id: \.path) { problem in
+                        SeriesFileProblemRow(path: problem.path, message: problem.message)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 4)
                             .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))

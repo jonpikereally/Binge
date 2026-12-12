@@ -28,6 +28,9 @@ struct ArtworkCache: Sendable {
     enum Source: String, Sendable {
         case tmdb
         case frame
+        /// The poster a show's binge.json names. The copy here is for
+        /// when that folder isn't connected.
+        case seriesFile
     }
 
     let root: URL

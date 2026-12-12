@@ -38,7 +38,7 @@ struct ShowPoster: View {
                 }
             }
             .animation(.easeIn(duration: 0.25), value: loaded != nil)
-            .task(id: LoadKey(id: show.key, generation: artwork.generation)) {
+            .task(id: LoadKey(id: "\(show.key)|\(show.posterPath ?? "")", generation: artwork.generation)) {
                 loaded = await artwork.poster(for: show)
             }
     }

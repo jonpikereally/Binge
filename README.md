@@ -28,6 +28,9 @@ Needs a Mac with Apple silicon (M1 or later) and macOS 15 or newer.
   Each person gets their own progress, and Binge asks who's watching when it opens.
 - **Player keys:** Space play/pause · ← → 10 seconds · ↓ ↑ 1 minute · F full screen · M mute. Click the
   video to play or pause (you can turn that off in Settings → Playback); double-click for full screen.
+- **Series details from an AI assistant (optional):** open a show, click ⋯ → Copy AI Instructions for
+  This Series, and paste it to an assistant that can read the folder (Claude Code, Codex…). It writes a
+  `binge.json` there; click Rescan and Binge shows its summaries, air dates, cast and titles.
 - **Artwork (optional):** add a free TMDB key in Settings → Artwork for posters and episode stills.
   Without one, Binge uses frames from your videos.
 - **Something went wrong?** Every error has a code like BG-201. Look it up in [ERRORS.md](ERRORS.md)
@@ -201,6 +204,17 @@ swiftc -o /tmp/make-icon scripts/make-icon.swift && /tmp/make-icon Binge/Assets.
 ```bash
 open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
 ```
+
+## Series files (binge.json)
+
+- **What:** an optional `binge.json` in a series' folder, describing the series and which video is which
+  episode. [SeriesFileGuide.md](Binge/Library/SeriesFileGuide.md) is both the format and the
+  instructions to give an AI assistant; the app bundles it for ⋯ → Copy AI Instructions.
+- **Covers** every video in its folder and below; the nearest one above a video wins. Binge never writes one.
+- **Order of trust:** Edit Episode Info, then binge.json, then file names. A video is matched by `file`,
+  or by season and episode if it's been renamed since. Videos it doesn't list go by their file names.
+- **Mistakes** show on the home screen (BG-207) with every problem listed, ready to paste back to the
+  assistant. Meanwhile shows keep the details they had. Deleting the file goes back to file names.
 
 ## Home screen
 

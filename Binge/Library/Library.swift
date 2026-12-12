@@ -68,6 +68,8 @@ final class Library {
     /// Each folder's status by path.
     private(set) var statuses: [String: FolderStatus] = [:]
     private(set) var isScanning = false
+    /// The binge.json files the last scans found.
+    private var seriesFiles = SeriesFileIndex()
 
     @ObservationIgnored private let errors: ErrorCenter
     /// Set when a rescan is asked for while one is running; it runs again after.
@@ -91,6 +93,13 @@ final class Library {
     /// Whether the episode's file should be there to play.
     func isPlayable(_ episode: Episode) -> Bool {
         !episode.isMissing && status(of: episode.folderPath).isReachable
+    }
+
+    /// Binge.json files that can't be used, and why (BG-207).
+    var seriesFileProblems: [(path: String, message: String)] {
+        seriesFiles.all.compactMap { file in
+            if case .failure(let problem) = file.result { (file.path, problem.message) } else { nil }
+        }
     }
 
     // MARK: - Library folders
@@ -125,6 +134,7 @@ final class Library {
             episode.isMissing = true
         }
         statuses[folder.path] = nil
+        seriesFiles.replace(inFolders: [folder.path], with: [])
         lostAccess.remove(folder.path)
         #if os(iOS)
         FolderAccess.forget(folder.path)
@@ -244,10 +254,11 @@ final class Library {
         var scannedFolders: [String] = []
         var emptiedFolders: [String] = []
         var files: [ScannedFile] = []
+        var foundSeriesFiles: [ScannedSeriesFile] = []
         for (path, result) in results {
             guard let folder = folders[path] else { continue }   // removed mid-scan
             switch result {
-            case .scanned(let found, let unreadable, let remountURL):
+            case .scanned(let found, let unreadable, let remountURL, let series):
                 let hadEpisodes = allEpisodes.contains { $0.folderPath == path && !$0.isMissing }
                 if found.isEmpty && hadEpisodes {
                     statuses[path] = .offline(looksEmpty: true)
@@ -259,6 +270,7 @@ final class Library {
                 folder.lastScanAt = .now
                 scannedFolders.append(path)
                 files += found
+                foundSeriesFiles += series
             case .offline:
                 statuses[path] = .offline(looksEmpty: false)
             case .notReadable(let message):
@@ -267,6 +279,7 @@ final class Library {
                 statuses[path] = .failed(message)
             }
         }
+        seriesFiles.replace(inFolders: scannedFolders, with: foundSeriesFiles)
         let seen = Set(files.map(\.path))
         func inScannedFolder(_ path: String) -> Bool {
             scannedFolders.contains { LibraryPath.isInside(path, $0) }
@@ -304,6 +317,7 @@ final class Library {
             }
             update(episode, from: file, shows: &shows)
         }
+        clearOldSeriesDetails(inFolders: scannedFolders)
 
         // 4. Anything in a scanned folder that wasn't found is missing.
         for episode in allEpisodes where !episode.isMissing && !seen.contains(episode.path) && inScannedFolder(episode.path) {
@@ -320,21 +334,84 @@ final class Library {
         if episode.modifiedAt != file.modifiedAt { episode.modifiedAt = file.modifiedAt }
         if let fingerprint = file.fingerprint, episode.fingerprint != fingerprint { episode.fingerprint = fingerprint }
         if episode.isMissing { episode.isMissing = false }
-        guard !episode.isManual else { return }
         applyParse(to: episode, relativePath: file.relativePath, folderPath: file.folderPath, shows: &shows)
     }
 
-    /// Sets show, season, episode and title from the file's path (or clears
-    /// them, putting the file in Unsorted).
+    /// Sets show, season, episode and title from the show's binge.json if it
+    /// has one, else from the file's path (or clears them, putting the file
+    /// in Unsorted). Hand-set episodes only take the summary and air date.
     private func applyParse(to episode: Episode, relativePath: String, folderPath: String, shows: inout ShowIndex) {
         let folderName = (folderPath as NSString).lastPathComponent
-        let parsed = EpisodeParser.parse(relativePath, libraryFolderName: folderName)
+        var parsed = EpisodeParser.parse(relativePath, libraryFolderName: folderName)
+        var series: SeriesFile?
+        switch seriesFiles.covering(episode.path, libraryFolder: folderPath)?.result {
+        case .success(let file):
+            series = file
+        case .failure where episode.show != nil:
+            // The binge.json is broken, perhaps half-written. Keep what we
+            // had rather than flip to the file names and back.
+            return
+        case .failure, nil:
+            break
+        }
+
+        let entry = series.flatMap { file in
+            file.entry(forFile: episode.path)
+                ?? parsed.flatMap { file.entry(season: $0.season, episode: $0.episode) }
+        }
+        if episode.overview != entry?.overview { episode.overview = entry?.overview }
+        if episode.airDate != entry?.airDate { episode.airDate = entry?.airDate }
+        guard !episode.isManual else { return }
+
+        if let series {
+            if let entry {
+                parsed = ParsedEpisode(showTitle: series.title, showYear: series.year, season: entry.season,
+                                       episode: entry.episode, lastEpisode: entry.lastEpisode,
+                                       episodeTitle: entry.title ?? parsed?.episodeTitle)
+            } else {
+                parsed?.showTitle = series.title
+                parsed?.showYear = series.year
+            }
+        }
         let show = parsed.map { shows.show(title: $0.showTitle, year: $0.showYear) }
+        if let show, let series { apply(series, to: show) }
         if episode.show !== show { episode.show = show }
         if episode.season != parsed?.season { episode.season = parsed?.season }
         if episode.number != parsed?.episode { episode.number = parsed?.episode }
         if episode.lastNumber != parsed?.lastEpisode { episode.lastNumber = parsed?.lastEpisode }
         if episode.title != parsed?.episodeTitle { episode.title = parsed?.episodeTitle }
+    }
+
+    /// Puts what a binge.json says about the series on its show.
+    private func apply(_ series: SeriesFile, to show: Show) {
+        func set<T: Equatable>(_ path: ReferenceWritableKeyPath<Show, T>, _ value: T) {
+            if show[keyPath: path] != value { show[keyPath: path] = value }
+        }
+        func joined(_ list: [String]) -> String? { list.isEmpty ? nil : list.joined(separator: ", ") }
+        set(\.seriesFilePath, series.path)
+        set(\.title, series.title)
+        set(\.overview, series.overview)
+        set(\.genres, joined(series.genres))
+        set(\.network, series.network)
+        set(\.cast, joined(series.cast))
+        set(\.posterPath, series.posterPath)
+    }
+
+    /// Forgets the details of shows whose binge.json has been deleted. One in
+    /// a folder that wasn't scanned (the NAS is off), or that's broken for
+    /// now, keeps its details.
+    private func clearOldSeriesDetails(inFolders folders: [String]) {
+        let found = Set(seriesFiles.all.map(\.path))
+        for show in fetch(Show.self) {
+            guard let path = show.seriesFilePath, !found.contains(path),
+                  folders.contains(where: { LibraryPath.isInside(path, $0) }) else { continue }
+            show.seriesFilePath = nil
+            show.overview = nil
+            show.genres = nil
+            show.network = nil
+            show.cast = nil
+            show.posterPath = nil
+        }
     }
 
     // MARK: - Fixing episodes by hand

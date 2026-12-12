@@ -90,7 +90,8 @@ extension BingeiPadApp {
     /// Debug builds only, for trying Binge in the simulator without the Files
     /// picker: `-TestLibraryFolder <path>` adds a folder (simulator apps can
     /// read the Mac's disk), `-TestPlayFile <path>` plays a file, and
-    /// `-TestAddProfile <name>` adds a profile, and `-TestOpenSettings YES` opens Settings. Use with
+    /// `-TestAddProfile <name>` adds a profile, `-TestOpenShow <key>` opens a show,
+    /// and `-TestOpenSettings YES` opens Settings. Use with
     /// `-LibraryStorePath <file>` to keep the test library apart.
     @MainActor
     func runTestLaunchArguments() async {
