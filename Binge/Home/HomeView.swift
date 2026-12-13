@@ -3,8 +3,9 @@
 //  Binge
 //
 //  The home screen: any folder problems, then Continue Watching, Next Up,
-//  the All Shows grid and the Unsorted link. Which episodes go in each row is
-//  decided in HomeRows.
+//  a row for each category (Movies, TV Shows…) and the Unsorted link. With
+//  only one category, its whole grid is here instead. Which episodes go in
+//  each row is decided in HomeRows.
 //
 //  It's a List (with the list look switched off) rather than a ScrollView:
 //  pushing a show's page, itself a List, from a ScrollView left a gap the
@@ -23,19 +24,15 @@ struct HomeView: View {
     @Query(sort: \LibraryFolder.addedAt) private var folders: [LibraryFolder]
     @Query(filter: #Predicate<Episode> { $0.positionMs > 0 && !$0.isMissing })
     private var partway: [Episode]
+    @Query(filter: #Predicate<Episode> { $0.isWatched && !$0.isMissing })
+    private var watched: [Episode]
     @Query(filter: #Predicate<Episode> { $0.season == nil && !$0.isMissing })
     private var unsorted: [Episode]
 
-    /// Shows with at least one episode file present, A–Z ignoring "The".
-    private var visibleShows: [Show] {
-        shows.filter { !$0.presentEpisodes.isEmpty }
-            .sorted { $0.sortTitle.localizedStandardCompare($1.sortTitle) == .orderedAscending }
-    }
-
     var body: some View {
-        let visible = visibleShows
+        let groups = CategoryRules.grouped(shows)
         let continueWatching = HomeRows.continueWatching(from: partway)
-        let nextUp = HomeRows.nextUp(from: visible)
+        let nextUp = HomeRows.nextUp(after: watched)
         let seriesProblems = library.seriesFileProblems
         let problems = folders.filter { library.status(of: $0.path).errorCode != nil }
 
@@ -48,8 +45,8 @@ struct HomeView: View {
                             .padding(.vertical, 4)
                             .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
                     }
-                    ForEach(seriesProblems, id: \.path) { problem in
-                        SeriesFileProblemRow(path: problem.path, message: problem.message)
+                    ForEach(seriesProblems) { problem in
+                        SeriesFileProblemRow(problem: problem)
                             .padding(.horizontal, 12)
                             .padding(.vertical, 4)
                             .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
@@ -68,26 +65,20 @@ struct HomeView: View {
                     .homeRow()
             }
 
-            if !visible.isEmpty {
+            if groups.count == 1 {
+                // Only one kind of thing: all of it, right here.
                 VStack(alignment: .leading, spacing: 12) {
-                    SectionTitle(text: "All Shows", count: visible.count)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 190), spacing: 18, alignment: .top)],
-                              alignment: .leading, spacing: 22) {
-                        ForEach(visible) { show in
-                            // A button rather than a NavigationLink: inside a
-                            // List row, links aren't separate accessibility
-                            // elements, so VoiceOver couldn't reach a show.
-                            Button { path.append(.show(key: show.key)) } label: {
-                                ShowCard(show: show)
-                            }
-                            .buttonStyle(.plain)
-                            .help("Open \(show.displayTitle)")
-                            .accessibilityLabel(show.displayTitle)
-                        }
-                    }
+                    SectionTitle(text: groups[0].name == MediaCategory.tv ? "All Shows" : groups[0].name,
+                                 count: groups[0].shows.count)
+                    ShowGrid(shows: groups[0].shows, path: $path)
                 }
                 .padding(.horizontal, Self.margin)
                 .homeRow()
+            } else {
+                ForEach(groups, id: \.name) { group in
+                    CategoryRowSection(name: group.name, shows: group.shows, path: $path)
+                        .homeRow()
+                }
             }
 
             if !unsorted.isEmpty {
@@ -97,18 +88,18 @@ struct HomeView: View {
                 }
                 .linkButtonStyle()
                 .padding(.horizontal, Self.margin)
-                .help("Give these files a show, season and episode by hand")
+                .help("Say what these files are by hand")
                 .homeRow()
             }
             MiniPlayerSpace()
         }
         .listStyle(.plain)
         .overlay {
-            if visible.isEmpty && unsorted.isEmpty {
+            if groups.isEmpty && unsorted.isEmpty {
                 if library.isScanning {
                     ProgressView("Scanning your folders…")
                 } else {
-                    ContentUnavailableView("No shows found", systemImage: "tv.slash",
+                    ContentUnavailableView("Nothing found", systemImage: "tv.slash",
                                            description: Text("Binge didn't find any video files in your library folders. Check them in Settings → Library, or click Rescan."))
                 }
             }
@@ -146,6 +137,43 @@ private struct EpisodeRowSection: View {
     }
 }
 
+/// The start of a category, A–Z, with a way to all of it.
+private struct CategoryRowSection: View {
+    let name: String
+    let shows: [Show]
+    @Binding var path: [LibraryRoute]
+
+    /// About two screens' worth.
+    private static let limit = 24
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { path.append(.category(name)) } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    SectionTitle(text: name, count: shows.count)
+                    Spacer()
+                    Text("See All").foregroundStyle(Color.accentColor)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.accentColor)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, HomeView.margin)
+            .help("See everything in \(name)")
+            .accessibilityLabel("\(name), \(shows.count), see all")
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: 18) {
+                    ForEach(shows.prefix(Self.limit)) { show in
+                        ShowCardButton(show: show, path: $path).frame(width: 150)
+                    }
+                }
+                .padding(.horizontal, HomeView.margin)
+                .padding(.bottom, 10)   // room for the scroll bar
+            }
+        }
+    }
+}
+
 private struct SectionTitle: View {
     let text: String
     var count: Int?
@@ -160,7 +188,7 @@ private struct SectionTitle: View {
     }
 }
 
-private extension View {
+extension View {
     /// A home screen section as a List row, without the list's own look.
     func homeRow() -> some View {
         self

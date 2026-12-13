@@ -82,6 +82,8 @@ struct ContentView: View {
             // `-TestOpenShow <key>` opens a show's page (see BingeiPadApp).
             if let key = UserDefaults.standard.string(forKey: "TestOpenShow") {
                 libraryPath = [.show(key: key)]
+            } else if let name = UserDefaults.standard.string(forKey: "TestOpenCategory") {
+                libraryPath = [.category(name)]
             }
             #endif
         }

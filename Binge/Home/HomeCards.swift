@@ -70,7 +70,7 @@ struct EpisodeCard: View {
             WatchMenuItems(episode: episode)
             if let onGoToShow {
                 Divider()
-                Button("Go to Show", action: onGoToShow)
+                Button(episode.show?.isMovie == true ? "Go to Movie" : "Go to Show", action: onGoToShow)
             }
         }
     }
@@ -123,8 +123,7 @@ struct EpisodeCard: View {
     private var subtitle: String {
         guard episode.show != nil else { return episode.fileName }
         let label = episode.seasonEpisodeLabel
-        guard let title = episode.title else { return label }
-        return "\(label) · \(title)"
+        return [label, episode.title ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func helpText(playable: Bool) -> String {
@@ -138,14 +137,14 @@ struct EpisodeCard: View {
 
 // MARK: - Show card
 
-/// One show in the All Shows grid: poster, title and how much you've watched.
+/// One show or movie in a grid or row: poster, title and how much you've watched.
 struct ShowCard: View {
     @Environment(Library.self) private var library
     let show: Show
 
     var body: some View {
         let episodes = show.presentEpisodes
-        let watched = episodes.filter(\.isWatched).count
+        let (watched, total) = show.watchedCounts
         let playable = episodes.contains { library.isPlayable($0) }
 
         VStack(alignment: .leading, spacing: 6) {
@@ -155,7 +154,7 @@ struct ShowCard: View {
                     if !playable, let folderPath = episodes.first?.folderPath {
                         UnavailableBadge(code: library.status(of: folderPath).errorCode ?? .folderOffline)
                             .padding(6)
-                    } else if watched > 0 && watched == episodes.count {
+                    } else if watched > 0 && watched == total {
                         WatchedMark()
                             .font(.title3)
                             .padding(8)
@@ -164,25 +163,26 @@ struct ShowCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
 
-            Text(show.displayTitle)
+            // A movie's year is on the line below, where it isn't cut off.
+            Text(show.isMovie ? show.title : show.displayTitle)
                 .font(.headline)
                 .lineLimit(1)
             Text(show.countsText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            if watched > 0 && watched < episodes.count {
+            if watched > 0 && watched < total {
                 // Drawn rather than a ProgressView: an AppKit control inside
                 // a button's label hides the whole button from accessibility.
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.quaternary)
                         Capsule().fill(Color.accentColor)
-                            .frame(width: geometry.size.width * Double(watched) / Double(episodes.count))
+                            .frame(width: geometry.size.width * Double(watched) / Double(total))
                     }
                 }
                 .frame(height: 4)
-                .help("\(watched) of \(episodes.count) episodes watched")
+                .help("\(watched) of \(total) \(show.isMovie ? "parts" : "episodes") watched")
             }
         }
         .opacity(playable ? 1 : 0.55)

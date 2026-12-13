@@ -25,7 +25,9 @@ struct ShowDetailView: View {
     }
 
     var body: some View {
-        if let show = matches.first {
+        if let show = matches.first, show.isMovie {
+            MovieDetailView(show: show)
+        } else if let show = matches.first {
             let seasons = Dictionary(grouping: show.presentEpisodes) { $0.season ?? 0 }
                 .sorted { Self.seasonOrder($0.key, $1.key) }
             List {
@@ -108,9 +110,7 @@ private struct ShowHeader: View {
                     Button {
                         watch.play(target, with: player)
                     } label: {
-                        Label(target.isInProgress ? "Resume \(target.seasonEpisodeLabel)" : "Play \(target.seasonEpisodeLabel)",
-                              systemImage: "play.fill")
-                            .padding(.horizontal, 6)
+                        PlayButtonLabel(target: target)
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
@@ -194,16 +194,16 @@ struct EpisodeRow: View {
             watch.play(episode, with: player)
         } label: {
             HStack(spacing: 12) {
-                Text(numberText)
+                Text(isMovie ? "" : numberText)
                     .font(.body.monospacedDigit())
                     .foregroundStyle(.secondary)
-                    .frame(minWidth: 34, alignment: .trailing)
+                    .frame(minWidth: isMovie ? 0 : 34, alignment: .trailing)
                 EpisodeStill(episode: episode, titleFont: .caption2)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .frame(width: 112)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(episode.title ?? "Episode \(numberText)")
+                    Text(rowTitle)
                     if let aired = episode.airDate.flatMap(SeriesDate.display) {
                         Text(aired)
                             .font(.caption)
@@ -260,6 +260,16 @@ struct EpisodeRow: View {
         }
     }
 
+    private var isMovie: Bool { episode.show?.isMovie == true }
+
+    /// The episode's title, or a movie file's: "Part 2", the extra's name, or the file's.
+    private var rowTitle: String {
+        if let title = episode.title { return title }
+        guard isMovie else { return "Episode \(numberText)" }
+        let label = episode.seasonEpisodeLabel
+        return label.isEmpty ? (episode.fileName as NSString).deletingPathExtension : label
+    }
+
     private var helpText: String {
         guard episode.isInProgress else { return "Play \(episode.playerTitle)" }
         return "Resume \(episode.playerTitle) from \(TimeFormat.clock(ms: episode.positionMs))"
@@ -270,5 +280,20 @@ struct EpisodeRow: View {
         guard let number = episode.number else { return "" }
         if let last = episode.lastNumber { return "\(number)–\(last)" }
         return "\(number)"
+    }
+}
+
+/// "▶ Play S1E2", or "▶ Resume" for a movie. Not a Label: in a List on iPad
+/// its symbol takes the accent colour, so it vanishes on the button.
+struct PlayButtonLabel: View {
+    let target: Episode
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "play.fill")
+            Text([target.isInProgress ? "Resume" : "Play", target.seasonEpisodeLabel]
+                .filter { !$0.isEmpty }.joined(separator: " "))
+        }
+        .padding(.horizontal, 6)
     }
 }

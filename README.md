@@ -208,6 +208,23 @@ swiftc -o /tmp/make-icon scripts/make-icon.swift && /tmp/make-icon Binge/Assets.
 open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
 ```
 
+## Movies and categories
+
+- **Categories:** Home has a row for each (Movies, TV Shows, Comedy Specials, Documentaries, then any
+  others A–Z). **See All** opens the whole category, with search, a genre filter and a choice of order.
+  With only one category, Home shows all of it instead.
+- **Without a binge.json,** folder names decide: videos in a Movies, Documentaries or Comedy Specials
+  folder (and similar names) are movies unless they have a season in their name. `MovieParser.swift`
+  reads the title and year.
+- **With one,** an AI assistant sorts the whole folder: Settings → Library → **Copy AI Instructions** (or
+  File → Copy AI Instructions), paste it to an assistant that can read the folder, then Rescan.
+  [MediaCatalogGuide.md](Binge/Library/MediaCatalogGuide.md) is the format and the instructions. It lists
+  movies by file and series by folder, with a category for each, and can hide junk videos.
+- **A mistake** in one title leaves only that title out (BG-207). Titles it doesn't list go by their names.
+- **Under the hood** a movie is a `Show` with `isMovie`: season 1 is the movie (or its parts), season 0 its
+  extras. So progress, profiles and artwork work as they do for episodes.
+- **Adding a folder that contains library folders** takes them in, with all their progress.
+
 ## Series files (binge.json)
 
 - **What:** an optional `binge.json` in a series' folder, describing the series and which video is which
@@ -228,7 +245,7 @@ open -a Binge --args -LibraryStorePath /tmp/binge-test/Library.store
 - **Next Up:** for each show you've started, the first unwatched episode after the furthest one
   you've watched (rewatching an early episode doesn't send you back). Specials don't count. A show
   drops out when that episode is already in Continue Watching or you're caught up.
-- **All Shows:** a poster grid, A–Z ignoring "The". Each show's page has a Play / Resume button
+- **Categories:** see [Movies and categories](#movies-and-categories). Each show's page has a Play / Resume button
   for the right episode.
 - The rules live in `HomeRows.swift`, with examples in `HomeRowsTests`. Right-click a card for the
   watched marks and Go to Show.

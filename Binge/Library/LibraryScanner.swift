@@ -65,7 +65,7 @@ enum LibraryScanner {
     static let skippedFolders: Set<String> = [
         "@eadir", "#recycle", "#snapshot", "$recycle.bin", "lost+found",
         ".appledouble", ".trashes", ".spotlight-v100", ".fseventsd",
-        "sample", "samples", "video_ts", "audio_ts",
+        "system volume information", "sample", "samples", "video_ts", "audio_ts",
     ]
 
     /// How long to wait for a network folder to answer before calling it offline.

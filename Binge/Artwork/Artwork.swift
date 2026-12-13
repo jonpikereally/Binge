@@ -131,7 +131,7 @@ final class Artwork {
     func still(for episode: Episode) async -> ArtworkImage? {
         let id = episode.fingerprint ?? episode.path
         let tmdb: TMDBStep?
-        if let show = episode.show, let season = episode.season, let number = episode.number {
+        if let show = episode.show, !show.isMovie, let season = episode.season, let number = episode.number {
             tmdb = { client in
                 guard let match = try await self.match(for: show, client: client) else { return nil }
                 let stills = try await self.stills(showID: match.id, season: season, client: client)
@@ -141,7 +141,7 @@ final class Artwork {
                 return await Task.detached { ImageData.downscaled(original, maxPixels: maxPixels) }.value
             }
         } else {
-            tmdb = nil   // Unsorted: TMDB can't know what it is
+            tmdb = nil   // Unsorted: TMDB can't know what it is. Movies have no stills.
         }
         return await load(.still, id: id, tmdb: tmdb, frame: {
             guard self.library.isPlayable(episode) else { return nil }
@@ -363,8 +363,9 @@ final class Artwork {
         } else {
             let terms = TMDBMatcher.searchTerms(title: show.title)
             let year = show.year
+            let isMovie = show.isMovie
             task = Task {
-                let results = try await client.searchShows(terms.query)
+                let results = isMovie ? try await client.searchMovies(terms.query) : try await client.searchShows(terms.query)
                 return TMDBMatcher.best(results, query: terms.query, year: year, country: terms.country)
             }
             searches[key] = task

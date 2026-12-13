@@ -234,7 +234,9 @@ private extension PlaybackSettingsView {
 
 private struct FolderSettingsRow: View {
     @Environment(Library.self) private var library
+    @Environment(ErrorCenter.self) private var errors
     let folder: LibraryFolder
+    @State private var copied = false
 
     var body: some View {
         let status = library.status(of: folder.path)
@@ -258,6 +260,15 @@ private struct FolderSettingsRow: View {
             if case .offline = status, folder.remountURL != nil {
                 Button("Connect") { library.connect(folder) }
                     .help("Ask Finder to mount the NAS share this folder is on.")
+            }
+            Button(copied ? "Copied" : "Copy AI Instructions") {
+                copied = MediaCatalogGuide.copy(folder: folder.path, errors: errors)
+            }
+            .help("Paste these to an AI assistant that can read the folder. It lists your movies, shows, specials and documentaries in a binge.json for Binge. Then Rescan (⌘R)")
+            .task(id: copied) {
+                guard copied else { return }
+                try? await Task.sleep(for: .seconds(4))
+                copied = false
             }
             #endif
         }

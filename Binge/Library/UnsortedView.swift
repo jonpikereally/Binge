@@ -22,7 +22,7 @@ struct UnsortedView: View {
         List {
             if !files.isEmpty {
                 Section {
-                    Text("Binge couldn't tell the show, season and episode from these files' names. Click **Fix…** to set them by hand, or rename the files (for example “Show Name S01E02.mkv”) and rescan.")
+                    Text("Binge couldn't tell which movie or episode these files are from their names. Click **Fix…** to set them by hand, or rename the files (for example “Show Name S01E02.mkv”) and rescan.")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -95,6 +95,7 @@ struct EpisodeInfoSheet: View {
     @Query private var shows: [Show]
     let episode: Episode
 
+    @State private var isMovie: Bool
     @State private var showName: String
     @State private var season: Int
     @State private var number: Int
@@ -102,6 +103,7 @@ struct EpisodeInfoSheet: View {
 
     init(episode: Episode) {
         self.episode = episode
+        _isMovie = State(initialValue: episode.show?.isMovie ?? false)
         _showName = State(initialValue: episode.show?.displayTitle ?? "")
         _season = State(initialValue: episode.season ?? 1)
         _number = State(initialValue: episode.number ?? 1)
@@ -124,12 +126,17 @@ struct EpisodeInfoSheet: View {
                     }
                 }
                 Section {
-                    LabeledContent("Show") {
+                    Picker("This is", selection: $isMovie) {
+                        Text("An episode").tag(false)
+                        Text("A movie or special").tag(true)
+                    }
+                    LabeledContent(isMovie ? "Title" : "Show") {
                         HStack {
-                            TextField("Show", text: $showName, prompt: Text("e.g. The Office"))
+                            TextField(isMovie ? "Title" : "Show", text: $showName,
+                                      prompt: Text(isMovie ? "e.g. The Matrix (1999)" : "e.g. The Office"))
                                 .labelsHidden()
                             Menu {
-                                ForEach(shows.sorted { $0.sortTitle.localizedStandardCompare($1.sortTitle) == .orderedAscending }) { show in
+                                ForEach(shows.filter { $0.isMovie == isMovie }.sorted { $0.sortTitle.localizedStandardCompare($1.sortTitle) == .orderedAscending }) { show in
                                     Button(show.displayTitle) { showName = show.displayTitle }
                                 }
                             } label: {
@@ -137,13 +144,15 @@ struct EpisodeInfoSheet: View {
                             }
                             .menuStyle(.borderlessButton)
                             .fixedSize()
-                            .help("Pick a show already in your library")
-                            .disabled(shows.isEmpty)
+                            .help("Pick one already in your library")
+                            .disabled(!shows.contains { $0.isMovie == isMovie })
                         }
                     }
-                    numberField("Season", value: $season, note: "0 for Specials")
-                    numberField("Episode", value: $number, note: nil)
-                    TextField("Episode title", text: $title, prompt: Text("Optional"))
+                    if !isMovie {
+                        numberField("Season", value: $season, note: "0 for Specials")
+                        numberField("Episode", value: $number, note: nil)
+                        TextField("Episode title", text: $title, prompt: Text("Optional"))
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -160,8 +169,16 @@ struct EpisodeInfoSheet: View {
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Save") {
-                    library.setManualInfo(for: episode, showName: showName, season: season,
-                                          number: number, title: title)
+                    if isMovie {
+                        // A part or extra already in a movie stays one.
+                        let wasMovie = episode.show?.isMovie == true
+                        library.setManualInfo(for: episode, showName: showName,
+                                              season: wasMovie ? season : 1, number: wasMovie ? number : 1,
+                                              title: wasMovie ? title : nil, isMovie: true)
+                    } else {
+                        library.setManualInfo(for: episode, showName: showName, season: season,
+                                              number: number, title: title)
+                    }
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)

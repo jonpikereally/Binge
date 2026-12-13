@@ -15,6 +15,9 @@
 //                     episode is already in Continue Watching, or when you're
 //                     caught up. Shows you touched most recently come first.
 //
+//  Movies are in Continue Watching like anything else, but only in Next Up
+//  when they're split into parts and you've watched the first.
+//
 //  Only episodes whose files were there at the last scan count. Episodes on
 //  a NAS that's off still appear, marked unavailable.
 //
@@ -33,6 +36,13 @@ enum HomeRows {
         return Array(sorted.prefix(limit))
     }
 
+    /// Next Up, given every episode you've watched: only their shows can have
+    /// one, so the rest of a big library needn't be looked at.
+    static func nextUp(after watched: [Episode], limit: Int = rowLimit) -> [Episode] {
+        let shows = Dictionary(watched.compactMap(\.show).map { ($0.persistentModelID, $0) }, uniquingKeysWith: { a, _ in a })
+        return nextUp(from: Array(shows.values), limit: limit)
+    }
+
     /// The next episode of each show you've started, most recent show first.
     static func nextUp(from shows: [Show], limit: Int = rowLimit) -> [Episode] {
         let candidates = shows.compactMap { show -> (episode: Episode, activity: Date)? in
@@ -48,9 +58,17 @@ enum HomeRows {
     /// Nil when you haven't watched any of the show, when that episode is in
     /// progress (it's in Continue Watching), or when you're caught up.
     static func nextEpisode(in show: Show) -> Episode? {
-        let regular = show.presentEpisodes.filter { ($0.season ?? 0) > 0 }
-        guard let furthest = regular.lastIndex(where: \.isWatched) else { return nil }
-        guard let next = regular[(furthest + 1)...].first(where: { !$0.isWatched }) else { return nil }
+        // Not sorted: Home asks this of every show you've started, each time
+        // progress is saved, and sorting hundreds of episodes takes a while.
+        let regular = show.episodes.filter { ($0.season ?? 0) > 0 && !$0.isMissing }
+        guard let furthest = regular.filter(\.isWatched).max(by: Episode.airOrder) else { return nil }
+        let later = if show.isMovie {
+            // Only a further part: another copy of the movie isn't next.
+            regular.filter { ($0.number ?? 1) > (furthest.number ?? 1) }
+        } else {
+            regular.filter { !$0.isWatched && Episode.airOrder(furthest, $0) }
+        }
+        guard let next = later.min(by: Episode.airOrder) else { return nil }
         return next.isInProgress ? nil : next
     }
 
@@ -74,6 +92,10 @@ enum HomeRows {
         guard let index = sameKind.firstIndex(where: { $0.persistentModelID == episode.persistentModelID }) else {
             return nil
         }
+        if show.isMovie && !isSpecial {
+            let here = episode.number ?? 1
+            return step > 0 ? sameKind.first { ($0.number ?? 1) > here } : sameKind.last { ($0.number ?? 1) < here }
+        }
         let target = index + step
         return sameKind.indices.contains(target) ? sameKind[target] : nil
     }
@@ -89,6 +111,7 @@ enum HomeRows {
         }
         if let next = nextEpisode(in: show) { return next }
         let regular = present.filter { ($0.season ?? 0) > 0 }
+        if show.isMovie { return regular.first ?? present.first }
         return regular.first(where: { !$0.isWatched }) ?? regular.first ?? present.first
     }
 }

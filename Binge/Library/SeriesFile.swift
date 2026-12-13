@@ -11,6 +11,8 @@
 //  binge.json above a video wins. What it says beats what the file names say,
 //  but not what you set by hand with Edit Episode Info.
 //
+//  A binge.json can also describe a whole media folder: see MediaCatalog.
+//
 //  Reading is forgiving about things that don't matter (unknown keys, a
 //  number in quotes) and strict about things that do, with a message for each
 //  problem that says where it is, so it can be pasted back to the assistant.
@@ -22,7 +24,8 @@ import Foundation
 struct SeriesFile: Sendable, Equatable {
     static let fileName = "binge.json"
     /// The newest format this version of Binge reads (the file's "binge" number).
-    static let version = 1
+    /// 1 is one series; 2 is a whole media folder (MediaCatalog).
+    static let version = 2
     /// A bigger file than this isn't a series file.
     static let maxBytes = 5_000_000
 
@@ -42,6 +45,8 @@ struct SeriesFile: Sendable, Equatable {
     let path: String
     var title: String
     var year: Int?
+    /// "Documentaries", say. Nil: TV Shows, unless its folder says otherwise.
+    var category: String?
     var overview: String?
     var genres: [String] = []
     var network: String?
@@ -52,7 +57,10 @@ struct SeriesFile: Sendable, Equatable {
     private var byFile: [String: Entry] = [:]
     private var byNumber: [[Int]: Entry] = [:]
 
-    /// The folder it describes.
+    /// The videos it lists, as `fileKey`s.
+    var fileKeys: [String] { Array(byFile.keys) }
+
+    /// The folder the binge.json is in.
     var folder: String { (path as NSString).deletingLastPathComponent }
 
     var posterPath: String? { poster.map { folder + "/" + $0 } }
@@ -70,9 +78,10 @@ struct SeriesFile: Sendable, Equatable {
 
     /// Paths match however accents are stored and whatever the capitals,
     /// because macOS, NAS shares and assistants all differ.
-    private static func fileKey(_ relativePath: String) -> String {
+    static func fileKey(_ relativePath: String) -> String {
         var path = relativePath
         if path.hasPrefix("./") { path.removeFirst(2) }
+        while path.hasSuffix("/") { path.removeLast() }
         return path.precomposedStringWithCanonicalMapping.lowercased()
     }
 
@@ -83,7 +92,13 @@ struct SeriesFile: Sendable, Equatable {
         let message: String
     }
 
-    static func read(_ data: Data, path: String) throws -> SeriesFile {
+    /// What a binge.json can describe.
+    enum Contents: Sendable, Equatable {
+        case series(SeriesFile)
+        case catalog(MediaCatalog)
+    }
+
+    static func read(_ data: Data, path: String) throws -> Contents {
         let json: Any
         do {
             json = try JSONSerialization.jsonObject(with: data)
@@ -99,23 +114,40 @@ struct SeriesFile: Sendable, Equatable {
         if let version = reader.int(top, "binge", in: ""), version > Self.version {
             throw Problem(message: "It's format \(version), but this Binge only reads up to format \(Self.version). Update Binge, or set \"binge\" to \(Self.version).")
         }
-        let title = reader.text(top, "title", in: "")
-        if title == nil { reader.problems.append("\"title\" is missing: it must be the series' name.") }
+        if top["titles"] != nil { return .catalog(try MediaCatalog.read(top, path: path)) }
+
+        let file = make(top, path: path, place: "", reader: &reader)
+        guard reader.problems.isEmpty else {
+            let shown = reader.problems.prefix(12)
+            let more = reader.problems.count - shown.count
+            throw Problem(message: (shown + (more > 0 ? ["…and \(more) more."] : [])).joined(separator: "\n"))
+        }
+        return .series(file)
+    }
+
+    /// One series, from its own binge.json or from a catalog's list (`place`
+    /// says where). Anything wrong goes in `reader.problems`.
+    static func make(_ top: [String: Any], path: String, place outer: String, reader: inout FieldReader) -> SeriesFile {
+        let title = reader.text(top, "title", in: outer)
+        if title == nil {
+            reader.problems.append("\(outer.isEmpty ? "" : "\(outer): ")\"title\" is missing: it must be the series' name.")
+        }
 
         var file = SeriesFile(path: path, title: title ?? "")
-        file.year = reader.int(top, "year", in: "", range: 1900...2200)
-        file.overview = reader.text(top, "overview", in: "")
-        file.genres = reader.list(top, "genres")
-        file.network = reader.text(top, "network", in: "")
-        file.cast = reader.list(top, "cast")
-        file.poster = reader.relativePath(top, "poster", in: "")
+        file.year = reader.int(top, "year", in: outer, range: 1900...2200)
+        file.category = reader.text(top, "category", in: outer).map(MediaCategory.canonical)
+        file.overview = reader.text(top, "overview", in: outer)
+        file.genres = reader.list(top, "genres", in: outer)
+        file.network = reader.text(top, "network", in: outer)
+        file.cast = reader.list(top, "cast", in: outer)
+        file.poster = reader.relativePath(top, "poster", in: outer)
 
         let episodes = top["episodes"]
         if let episodes, !(episodes is NSNull), !(episodes is [Any]) {
-            reader.problems.append("\"episodes\" must be a list: [ … ].")
+            reader.problems.append("\(outer.isEmpty ? "" : "\(outer): ")\"episodes\" must be a list: [ … ].")
         }
         for (index, item) in ((episodes as? [Any]) ?? []).enumerated() {
-            let place = "episodes[\(index)]"
+            let place = "\(outer.isEmpty ? "" : "\(outer).")episodes[\(index)]"
             guard let item = item as? [String: Any] else {
                 reader.problems.append("\(place) must be an object: { … }.")
                 continue
@@ -144,11 +176,6 @@ struct SeriesFile: Sendable, Equatable {
             if file.byNumber[[season, number]] == nil { file.byNumber[[season, number]] = entry }
         }
 
-        guard reader.problems.isEmpty else {
-            let shown = reader.problems.prefix(12)
-            let more = reader.problems.count - shown.count
-            throw Problem(message: (shown + (more > 0 ? ["…and \(more) more."] : [])).joined(separator: "\n"))
-        }
         return file
     }
 
@@ -160,7 +187,7 @@ struct SeriesFile: Sendable, Equatable {
 
 /// Reads fields out of a JSON object, collecting what's wrong. A missing or
 /// null field is never a problem here.
-private struct FieldReader {
+struct FieldReader {
     var problems: [String] = []
 
     private func name(_ key: String, _ place: String) -> String {
@@ -200,7 +227,7 @@ private struct FieldReader {
 
     /// A list of words, or one piece of text. Objects with a "name" (and
     /// perhaps a "role" or "character") become "Name as Role".
-    mutating func list(_ object: [String: Any], _ key: String) -> [String] {
+    mutating func list(_ object: [String: Any], _ key: String, in place: String) -> [String] {
         guard let value = value(object, key) else { return [] }
         let items = value as? [Any] ?? [value]
         var result: [String] = []
@@ -212,11 +239,19 @@ private struct FieldReader {
                 let role = (person["role"] ?? person["character"]) as? String
                 result.append(role.map { $0.isEmpty ? name : "\(name) as \($0)" } ?? name)
             } else {
-                problems.append("\"\(key)\" must be a list of text.")
+                problems.append("\(name(key, place)) must be a list of text.")
                 return []
             }
         }
         return result
+    }
+
+    /// One path, or a list of them.
+    mutating func relativePaths(_ object: [String: Any], _ key: String, in place: String) -> [String] {
+        guard let items = value(object, key) as? [Any] else {
+            return relativePath(object, key, in: place).map { [$0] } ?? []
+        }
+        return items.compactMap { relativePath([key: $0], key, in: place) }
     }
 
     /// A path that stays inside the binge.json's folder.
@@ -259,14 +294,14 @@ enum SeriesDate {
 /// A binge.json a scan found: what it says, or what's wrong with it.
 struct ScannedSeriesFile: Sendable {
     let path: String
-    let result: Result<SeriesFile, SeriesFile.Problem>
+    let result: Result<SeriesFile.Contents, SeriesFile.Problem>
 
     var folder: String { (path as NSString).deletingLastPathComponent }
 
     /// Reads one from disk. Blocking; call off the main thread.
     static func load(path: String, size: Int) -> ScannedSeriesFile {
         guard size <= SeriesFile.maxBytes else {
-            return ScannedSeriesFile(path: path, result: .failure(.init(message: "It's far too big (\(size / 1_000_000) MB) to be a series file.")))
+            return ScannedSeriesFile(path: path, result: .failure(.init(message: "It's far too big (\(size / 1_000_000) MB) to be a binge.json.")))
         }
         do {
             let data = try Data(contentsOf: URL(fileURLWithPath: path))
@@ -297,6 +332,56 @@ struct SeriesFileIndex {
             folder = (folder as NSString).deletingLastPathComponent
         }
         return nil
+    }
+
+    /// Everything the binge.json files above a video say about it. The nearest
+    /// one that covers it wins; a catalog further up can still add a category.
+    func details(for videoPath: String, libraryFolder: String) -> FileDetails {
+        var details = FileDetails()
+        guard !byFolder.isEmpty else { return details }
+        var folder = (videoPath as NSString).deletingLastPathComponent
+        while folder == libraryFolder || LibraryPath.isInside(folder, libraryFolder) {
+            switch byFolder[folder]?.result {
+            case .success(.series(let file)):
+                if details.series == nil {
+                    details.series = file
+                    details.category = file.category
+                    details.path = file.path
+                }
+            case .success(.catalog(let catalog)):
+                if details.series == nil, let movie = catalog.movie(for: videoPath) {
+                    details.movie = movie
+                    details.category = movie.movie.category
+                    details.path = catalog.path
+                    return details
+                }
+                if let series = catalog.series(for: videoPath) {
+                    details.category = series.category ?? details.category
+                    if details.series == nil {
+                        details.series = series
+                        details.path = catalog.path
+                    }
+                    return details
+                }
+            case .failure:
+                if details.series == nil { details.isBroken = true }
+                return details
+            case nil:
+                break
+            }
+            folder = (folder as NSString).deletingLastPathComponent
+        }
+        return details
+    }
+
+    /// Whether a catalog says to hide this video.
+    func ignores(_ videoPath: String) -> Bool {
+        byFolder.values.contains { file in
+            if case .success(.catalog(let catalog)) = file.result, LibraryPath.isInside(videoPath, catalog.folder) {
+                return catalog.ignores(videoPath)
+            }
+            return false
+        }
     }
 
     /// Replaces what's known about some library folders with a new scan's finds.

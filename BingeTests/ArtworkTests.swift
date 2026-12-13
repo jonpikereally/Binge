@@ -112,6 +112,25 @@ final class ArtworkTests {
         #expect(await artwork.poster(for: show)?.source == .frame, "Gone from the folder: back to the usual pictures")
     }
 
+    @Test func moviesAreLookedUpAsMovies() async throws {
+        let poster = testJPEG(width: 500, height: 750, gray: 0.8)
+        let stub = TMDBStub { request in
+            switch request.url?.path() ?? "" {
+            case "/3/search/movie":
+                return TMDBStub.json(#"{"results":[{"id":1,"title":"Fargo","release_date":"1996-03-08","poster_path":"/f.jpg"}]}"#)
+            case "/t/p/w500/f.jpg": return (200, poster)
+            default: return TMDBStub.notFound
+            }
+        }
+        let show = makeShow("Fargo", year: 1996, episodes: 1)
+        show.isMovie = true
+        let artwork = makeArtwork(key: "0123456789abcdef0123456789abcdef", stub)
+        #expect(await artwork.poster(for: show)?.source == .tmdb)
+        #expect(!stub.paths.contains("/3/search/tv"))
+        let file = try #require(show.episodes.first)
+        #expect(await artwork.still(for: file)?.source == .frame)
+    }
+
     // MARK: No key
 
     @Test func withoutAKeyThePosterIsAFrameGrabbedOnce() async throws {

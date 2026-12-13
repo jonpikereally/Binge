@@ -6,7 +6,7 @@
 //  (the people who watch are in Profiles/ProfileModels.swift):
 //
 //    LibraryFolder  a folder you added, on the Mac or a NAS share
-//    Show           one TV show, found from folder and file names
+//    Show           one TV show or movie, found from folder and file names
 //    Episode        one video file. Files Binge couldn't place (no season or
 //                   episode number) are Episodes with no show: the Unsorted bucket.
 //
@@ -63,6 +63,14 @@ final class Show {
     var tmdbPosterPath: String?
     var tmdbSearchedAt: Date?
 
+    /// True for a movie (or comedy special, concert…). Its Episodes are then its
+    /// files: season 1 for the movie (2, 3… are further parts; two copies
+    /// share a number) and season 0 for extras.
+    var isMovie: Bool = false
+    /// Where it's shown on the home screen (MediaCategory). Nil: the usual one.
+    var category: String?
+    var director: String?
+
     /// From the show's binge.json, if it has one (see SeriesFile): where that
     /// file is, and what it says. Genres and cast are joined with commas.
     var seriesFilePath: String?
@@ -105,8 +113,23 @@ final class Show {
         episodes.filter { !$0.isMissing && $0.season != nil }.sorted(by: Episode.airOrder)
     }
 
+    var categoryName: String { category ?? (isMovie ? MediaCategory.movies : MediaCategory.tv) }
+
+    var isPresent: Bool { episodes.contains { !$0.isMissing && $0.season != nil } }
+
+    /// How many episodes are watched, of how many. For a movie: its parts,
+    /// counting two copies of one as the same, and leaving out extras.
+    var watchedCounts: (watched: Int, total: Int) {
+        let present = episodes.filter { !$0.isMissing && $0.season != nil }
+        guard isMovie else { return (present.filter(\.isWatched).count, present.count) }
+        let parts = Dictionary(grouping: present.filter { $0.season != 0 }) { $0.number ?? 1 }
+        return (parts.values.filter { $0.contains(where: \.isWatched) }.count, parts.count)
+    }
+
     /// "2 seasons · 22 episodes" for the present episodes (specials aren't a season).
+    /// A movie's year and genres instead: "1999 · Comedy".
     var countsText: String {
+        if isMovie { return [year.map(String.init), genres].compactMap { $0 }.joined(separator: " · ") }
         let present = presentEpisodes
         let seasons = Set(present.compactMap(\.season).filter { $0 > 0 }).count
         return "\(seasons) \(seasons == 1 ? "season" : "seasons") · \(present.count) \(present.count == 1 ? "episode" : "episodes")"
@@ -190,6 +213,11 @@ final class Episode {
     /// "S2E3", or "Special 4" for season 0.
     var seasonEpisodeLabel: String {
         guard let season else { return "" }
+        if show?.isMovie == true {
+            if season == 0 { return "Extra" }
+            let hasParts = show?.episodes.contains { !$0.isMissing && $0.season == 1 && ($0.number ?? 1) > 1 } == true
+            return hasParts ? "Part \(number ?? 1)" : ""
+        }
         if season == 0 { return "Special \(number.map(String.init) ?? "")" }
         return "S\(season)\(numberLabel)"
     }
@@ -197,7 +225,7 @@ final class Episode {
     /// What the player shows: "The Office · S2E3 · Diversity Day".
     var playerTitle: String {
         guard let show else { return (fileName as NSString).deletingPathExtension }
-        return [show.title, seasonEpisodeLabel, title].compactMap { $0 }.joined(separator: " · ")
+        return [show.title, seasonEpisodeLabel, title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// Partway through: there's a saved position to resume from. (The length

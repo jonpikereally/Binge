@@ -13,6 +13,7 @@ import SwiftUI
 /// Places in the library browser. Shows are identified by their key.
 enum LibraryRoute: Hashable {
     case show(key: String)
+    case category(String)
     case unsorted
 }
 
@@ -33,6 +34,7 @@ struct LibraryView: View {
             .navigationDestination(for: LibraryRoute.self) { route in
                 switch route {
                 case .show(let key): ShowDetailView(showKey: key)
+                case .category(let name): CategoryView(category: name, path: $path)
                 case .unsorted: UnsortedView()
                 }
             }
@@ -48,9 +50,9 @@ private struct WelcomeView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("Add your TV shows", systemImage: "play.tv")
+            Label("Add your movies and shows", systemImage: "play.tv")
         } description: {
-            Text("Choose a folder of shows on this \(Platform.deviceName) or your NAS. Binge sorts the files into shows, seasons and episodes using their folder and file names.")
+            Text("Choose your media folder on this \(Platform.deviceName) or your NAS. Binge sorts the files into movies, shows and episodes using their folder and file names.")
         } actions: {
             AddFolderButton { url in
                 Task { await library.addFolder(url) }
@@ -103,7 +105,7 @@ struct LibraryToolbar: ToolbarContent {
             } label: {
                 Label("Add Folder", systemImage: "folder.badge.plus")
             }
-            .help("Add a folder of TV shows (⇧⌘O)")
+            .help("Add a folder of movies or TV shows (⇧⌘O)")
 
             #if os(iOS)
             SettingsButton()
@@ -129,24 +131,24 @@ struct UnavailableBadge: View {
 /// A binge.json Binge can't use, with what's wrong behind Details.
 struct SeriesFileProblemRow: View {
     @Environment(ErrorCenter.self) private var errors
-    let path: String
-    let message: String
+    let problem: SeriesFileProblem
 
     var body: some View {
-        let folder = ((path as NSString).deletingLastPathComponent as NSString).lastPathComponent
+        let folder = ((problem.path as NSString).deletingLastPathComponent as NSString).lastPathComponent
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.yellow)
             VStack(alignment: .leading, spacing: 2) {
-                Text("The binge.json in “\(folder)” has a mistake in it")
+                Text(problem.isPartial ? "The binge.json in “\(folder)” has mistakes in some titles"
+                     : "The binge.json in “\(folder)” has a mistake in it")
                     .font(.headline)
-                Text("Its shows keep the details they had until it's fixed. Error \(ErrorCode.seriesFileInvalid.rawValue).")
+                Text("\(problem.isPartial ? "The rest are in use; those go by their file names" : "Its titles keep the details they had") until it's fixed. Error \(ErrorCode.seriesFileInvalid.rawValue).")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             Button("Details") {
-                errors.report(.seriesFileInvalid, detail: "\(path)\n\(message)")
+                errors.report(.seriesFileInvalid, detail: "\(problem.path)\n\(problem.message)")
             }
             .help("Show what's wrong, with Copy Error Details to paste to your AI assistant")
         }

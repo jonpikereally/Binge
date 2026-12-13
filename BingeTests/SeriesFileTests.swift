@@ -16,7 +16,10 @@ import Testing
 struct SeriesFileTests {
 
     private func read(_ json: String) throws -> SeriesFile {
-        try SeriesFile.read(Data(json.utf8), path: "/TV/Show/binge.json")
+        guard case .series(let file) = try SeriesFile.read(Data(json.utf8), path: "/TV/Show/binge.json") else {
+            throw SeriesFile.Problem(message: "not a series")
+        }
+        return file
     }
 
     private func problem(_ json: String) -> String {
@@ -72,7 +75,7 @@ struct SeriesFileTests {
         #expect(problem("{oops").contains("isn't valid JSON"))
         #expect(problem("[]").contains("one JSON object"))
         #expect(problem("{}").contains("\"title\" is missing"))
-        #expect(problem(#"{"binge": 2, "title": "S"}"#).contains("format 2"))
+        #expect(problem(#"{"binge": 3, "title": "S"}"#).contains("format 3"))
         #expect(problem(#"{"title": "S", "episodes": {}}"#).contains("must be a list"))
         #expect(problem(#"{"title": "S", "episodes": [{"file": "a.mkv", "season": 1}]}"#).contains("episodes[0] needs both"))
         #expect(problem(#"{"title": "S", "episodes": [{"season": true, "episode": 1}]}"#).contains("episodes[0]: \"season\" must be a whole number"))

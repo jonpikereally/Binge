@@ -50,6 +50,8 @@ struct ParsedEpisode: Equatable, Sendable {
     var episodeTitle: String?
     /// From an extras folder: a special with no number of its own (`episode` is 0).
     var isExtra = false
+    /// A movie (see MovieParser): season 1, with `episode` its part number.
+    var isMovie = false
 }
 
 enum EpisodeParser {
@@ -187,7 +189,7 @@ enum EpisodeParser {
 // MARK: - Episode markers
 
 /// Where in a file name the season/episode numbers were, and what's around them.
-private struct Marker {
+struct Marker {
     var season: Int?
     var episode: Int
     var lastEpisode: Int?
@@ -261,8 +263,9 @@ enum ShowName {
     }
 
     /// The matching key for a show: "doctor who|2005". See `normalized`.
-    static func key(title: String, year: Int?) -> String {
-        let base = normalized(title)
+    /// A movie's starts "movie|", so Fargo the film isn't Fargo the series.
+    static func key(title: String, year: Int?, isMovie: Bool = false) -> String {
+        let base = (isMovie ? "movie|" : "") + normalized(title)
         guard let year else { return base }
         return "\(base)|\(year)"
     }
@@ -318,7 +321,7 @@ enum ShowName {
 }
 
 /// Episode titles from the text after the marker.
-private enum EpisodeTitle {
+enum EpisodeTitle {
     /// "Show Extra - Pilot Commentary (Part 1)" → "Pilot Commentary (Part 1)".
     /// Falls back to the whole file name if nothing is left.
     static func extra(_ base: String, showTitle: String) -> String {
@@ -368,6 +371,10 @@ struct Pattern: @unchecked Sendable {
 
     func matches(_ text: String) -> Bool { firstMatch(in: text) != nil }
 
+    func count(in text: String) -> Int {
+        regex.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text))
+    }
+
     func replace(in text: String, with template: String) -> String {
         regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: template)
     }
@@ -396,6 +403,12 @@ struct Pattern: @unchecked Sendable {
     static let extraLabel = Pattern(#"^[ ._-]*extras?\s*[-:]\s*"#)
     static let leadingTags = Pattern(#"^(?:\s*\[[^\]]*\]\s*)+"#)
     static let trailingYear = Pattern(#"^(.+?)[ ._-]*[(\[]?((?:19|20)\d{2})[)\]]?$"#)
+    // Movies.
+    static let moviePart = Pattern(#"[ ._-]*[(\[]?(?<![a-z0-9])(?:cd|disc|disk)[ ._-]?(\d)(?![0-9])[)\]]?"#)
+    static let innerDot = Pattern(#"\.(?=\S)"#)
+    static let bracketedYear = Pattern(#"^(.*?)[(\[]((?:19|20)\d{2})[)\]]"#)
+    static let lastYear = Pattern(#"^(.+)(?<![0-9a-z])((?:19|20)\d{2})(?![0-9a-z])"#)
+    static let edition = Pattern(#"[ (\[-]+(?:(?:the )?(?:final|extended|ultimate|director'?s|theatrical)[ ]?(?:cut|edition)?|unrated|remastered|restored|dc)[)\]]?$"#)
     static let bracketed = Pattern(#"\[[^\]]*\]|\(\s*\)"#)
 
     /// Tags that are never part of a title.

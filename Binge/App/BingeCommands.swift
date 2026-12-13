@@ -39,6 +39,7 @@ struct BingeCommands: Commands {
                 Task { await library.rescan() }
             }
             .keyboardShortcut("r")
+            CopyAIInstructionsMenu(library: library, errors: errors)
         }
 
         CommandMenu("Playback") {
@@ -81,6 +82,25 @@ private struct AddFolderMenuItem: View {
             Task { await library.addFolder(url) }
         }
         .keyboardShortcut("o", modifiers: [.command, .shift])
+    }
+}
+
+/// File → Copy AI Instructions: for having an AI assistant sort a whole
+/// media folder (MediaCatalogGuide).
+private struct CopyAIInstructionsMenu: View {
+    let library: Library
+    let errors: ErrorCenter
+
+    var body: some View {
+        // `isScanning` is read so the list is made again after folders change.
+        let _ = library.isScanning
+        let folders = library.fetch(LibraryFolder.self).sorted { $0.addedAt < $1.addedAt }
+        Menu("Copy AI Instructions") {
+            ForEach(folders) { folder in
+                Button("For “\(folder.name)”") { _ = MediaCatalogGuide.copy(folder: folder.path, errors: errors) }
+            }
+        }
+        .disabled(folders.isEmpty)
     }
 }
 

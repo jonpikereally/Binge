@@ -3,10 +3,11 @@
 //  Binge
 //
 //  Talking to TMDB (The Movie Database, themoviedb.org) for posters and
-//  episode stills. Only three calls are used:
+//  episode stills. Only four calls are used:
 //
 //    GET /3/authentication              is the key good? (Settings → Save Key)
 //    GET /3/search/tv?query=…           find a show by name
+//    GET /3/search/movie?query=…        find a movie by name
 //    GET /3/tv/{id}/season/{n}          a season's episodes, with still paths
 //
 //  and images come from image.tmdb.org/t/p/{size}{path}.
@@ -89,6 +90,17 @@ private struct SearchReply: Decodable {
     let results: [TMDBShow]
 }
 
+private struct MovieSearchReply: Decodable {
+    struct Movie: Decodable {
+        let id: Int
+        let title: String
+        var originalTitle: String?
+        var releaseDate: String?
+        var posterPath: String?
+    }
+    let results: [Movie]
+}
+
 private struct SeasonReply: Decodable {
     struct Episode: Decodable {
         let episodeNumber: Int
@@ -135,6 +147,17 @@ struct TMDBClient: Sendable {
                                                        URLQueryItem(name: "include_adult", value: "false")]),
                                  what: "Searching for “\(query)”")
         return try decode(SearchReply.self, from: data, what: "search results").results
+    }
+
+    /// Movies whose name matches, most relevant first, in the same form as shows.
+    func searchMovies(_ query: String) async throws -> [TMDBShow] {
+        let data = try await get(request("search/movie", [URLQueryItem(name: "query", value: query),
+                                                          URLQueryItem(name: "include_adult", value: "false")]),
+                                 what: "Searching movies for “\(query)”")
+        return try decode(MovieSearchReply.self, from: data, what: "movie search results").results.map {
+            TMDBShow(id: $0.id, name: $0.title, originalName: $0.originalTitle, firstAirDate: $0.releaseDate,
+                     posterPath: $0.posterPath)
+        }
     }
 
     /// Each episode's still path in a season, by episode number. Empty when
