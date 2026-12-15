@@ -274,16 +274,30 @@ final class PlayerController: NSObject {
 
     func togglePlayPause() {
         guard hasMedia, status != .failed else { return }
+        if status != .ended && mediaPlayer.isPlaying {
+            pause()
+        } else {
+            play()
+        }
+    }
+
+    /// Plays (or carries on playing); after the end, plays the file again.
+    func play() {
+        guard hasMedia, status != .failed else { return }
         if status == .ended {
             restart(atMs: 0)
-        } else if mediaPlayer.isPlaying {
-            pauseRequested = true
-            mediaPlayer.pause()
-            sendSnapshot(.paused)
-        } else {
+        } else if !mediaPlayer.isPlaying {
             pauseRequested = false
             mediaPlayer.play()
         }
+    }
+
+    /// Pauses, if it's playing.
+    func pause() {
+        guard hasMedia, status != .failed, status != .ended, mediaPlayer.isPlaying else { return }
+        pauseRequested = true
+        mediaPlayer.pause()
+        sendSnapshot(.paused)
     }
 
     /// Jumps forwards (positive) or backwards (negative) by a number of seconds.

@@ -280,6 +280,42 @@ struct PlayerPlaybackTests {
         #expect(await waitUntil { player.currentSubtitleID < 0 }, "Subtitles \(player.currentSubtitleID)")
     }
 
+    /// The system's play/pause key, headphone buttons and Control Center
+    /// (NowPlaying) drive the player like Binge's own controls.
+    @Test func systemPlayPauseButtonsDriveThePlayer() async throws {
+        let (player, errors, window) = makePlayer()
+        defer { player.close(); window.close() }
+        let nowPlaying = NowPlaying(player: player)   // not started: no real system keys
+
+        #expect(!nowPlaying.handle(.togglePlayPause), "Nothing loaded: the key goes to another app")
+
+        player.open(try fixture("sample-4s.mkv"))
+        #expect(await waitUntil { player.status == .playing && player.timeMs > 300 })
+        #expect(NowPlaying.info(for: player)?.isPlaying == true)
+
+        #expect(nowPlaying.handle(.pause))
+        #expect(await waitUntil { player.status == .paused })
+        #expect(NowPlaying.info(for: player)?.clockRunning == false)
+        nowPlaying.handle(.pause)   // pausing twice stays paused
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(player.status == .paused)
+
+        #expect(nowPlaying.handle(.play))
+        #expect(await waitUntil { player.status == .playing })
+        nowPlaying.handle(.play)    // playing twice keeps playing
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(player.status == .playing)
+
+        nowPlaying.handle(.togglePlayPause)
+        #expect(await waitUntil { player.status == .paused })
+        nowPlaying.handle(.togglePlayPause)
+        #expect(await waitUntil { player.status == .playing })
+
+        nowPlaying.handle(.seek(toSeconds: 1))
+        #expect(abs(player.timeMs - 1_000) < 500, "Seeked to \(player.timeMs) ms")
+        #expect(errors.current == nil)
+    }
+
     @Test func corruptFileReportsBG103() async throws {
         let (player, errors, window) = makePlayer()
         defer { player.close(); window.close() }

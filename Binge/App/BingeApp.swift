@@ -32,6 +32,7 @@ struct BingeApp: App {
     @State private var artwork: Artwork
     @State private var updater: Updater
     private let container: ModelContainer
+    private let nowPlaying: NowPlaying
 
     init() {
         if CommandLine.arguments.contains("--print-error-list") {
@@ -47,6 +48,11 @@ struct BingeApp: App {
         let watch = WatchProgress(library: library, errors: errors)
         watch.attach(to: player)
         _player = State(initialValue: player)
+        // The play/pause key, headphone buttons and Control Center. Not while
+        // tests run, so a test never takes those keys from the real app.
+        let nowPlaying = NowPlaying(player: player)
+        if !AppInfo.isRunningTests { nowPlaying.start() }
+        self.nowPlaying = nowPlaying
         _library = State(initialValue: library)
         _watch = State(initialValue: watch)
         let profiles = Profiles(library: library, errors: errors)
