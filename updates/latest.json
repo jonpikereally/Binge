@@ -1,5 +1,5 @@
 {
-  "version": "1.7",
-  "url": "https://github.com/jonpikereally/Binge/releases/download/v1.7/Binge-1.7.zip",
-  "notes": "The play/pause key now plays and pauses Binge, and so do AirPods and headphone buttons, Control Center and, on iPad, the Lock Screen. Binge shows in Now Playing with the episode's name, and the skip buttons and position bar there work too. With nothing playing in Binge, the key goes back to Music."
+  "version": "1.8",
+  "url": "https://github.com/jonpikereally/Binge/releases/download/v1.8/Binge-1.8.zip",
+  "notes": "Category pages like Movies and TV Shows open much faster, especially with a big library. Binge now grabs pictures only for the titles on screen instead of queuing every one when a page opens, and pictures you've already seen show straight away when you scroll back. A video it can't get a picture from is left alone for a few minutes instead of being tried again and again."
 }
