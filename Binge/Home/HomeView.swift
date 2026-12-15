@@ -29,8 +29,10 @@ struct HomeView: View {
     @Query(filter: #Predicate<Episode> { $0.season == nil && !$0.isMissing })
     private var unsorted: [Episode]
 
+    @State private var columns = 0
+
     var body: some View {
-        let groups = CategoryRules.grouped(shows)
+        let groups = CategoryRules.grouped(shows) { library.card(for: $0).isPresent }
         let continueWatching = HomeRows.continueWatching(from: partway)
         let nextUp = HomeRows.nextUp(after: watched)
         let seriesProblems = library.seriesFileProblems
@@ -67,13 +69,11 @@ struct HomeView: View {
 
             if groups.count == 1 {
                 // Only one kind of thing: all of it, right here.
-                VStack(alignment: .leading, spacing: 12) {
-                    SectionTitle(text: groups[0].name == MediaCategory.tv ? "All Shows" : groups[0].name,
-                                 count: groups[0].shows.count)
-                    ShowGrid(shows: groups[0].shows, path: $path)
-                }
-                .padding(.horizontal, Self.margin)
-                .homeRow()
+                SectionTitle(text: groups[0].name == MediaCategory.tv ? "All Shows" : groups[0].name,
+                             count: groups[0].shows.count)
+                    .padding(.horizontal, Self.margin)
+                    .homeRow()
+                ShowGridRows(shows: groups[0].shows, columns: columns, path: $path)
             } else {
                 ForEach(groups, id: \.name) { group in
                     CategoryRowSection(name: group.name, shows: group.shows, path: $path)
@@ -94,6 +94,7 @@ struct HomeView: View {
             MiniPlayerSpace()
         }
         .listStyle(.plain)
+        .measuresPosterColumns($columns)
         .overlay {
             if groups.isEmpty && unsorted.isEmpty {
                 if library.isScanning {
@@ -109,7 +110,7 @@ struct HomeView: View {
     }
 
     /// Space at the left and right of the rows.
-    static let margin: CGFloat = 24
+    nonisolated static let margin: CGFloat = 24
 }
 
 /// A titled row of episode cards that scrolls sideways.
@@ -190,9 +191,10 @@ private struct SectionTitle: View {
 
 extension View {
     /// A home screen section as a List row, without the list's own look.
-    func homeRow() -> some View {
+    /// `spacing` is the space above and below it.
+    func homeRow(spacing: CGFloat = 14) -> some View {
         self
-            .listRowInsets(EdgeInsets(top: 14, leading: 0, bottom: 14, trailing: 0))
+            .listRowInsets(EdgeInsets(top: spacing, leading: 0, bottom: spacing, trailing: 0))
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
             .selectionDisabled()

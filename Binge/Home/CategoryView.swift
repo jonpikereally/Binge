@@ -6,7 +6,9 @@
 //  grid, with a search box, a genre filter and a choice of order. Home shows
 //  a row of each category that leads here.
 //
-//  A List like HomeView, for the same reason.
+//  A ScrollView rather than a List like HomeView: only there does LazyVGrid
+//  make just the cards in view. In a List row it makes hundreds at once, and
+//  giving each line its own row stutters as the rows come in.
 //
 
 import SwiftData
@@ -24,8 +26,8 @@ enum CategoryRules {
     }
 
     /// What's in the library now, by category, in the order Home shows them.
-    static func grouped(_ shows: [Show]) -> [(name: String, shows: [Show])] {
-        Dictionary(grouping: shows.filter(\.isPresent), by: \.categoryName)
+    static func grouped(_ shows: [Show], isPresent: (Show) -> Bool = { $0.isPresent }) -> [(name: String, shows: [Show])] {
+        Dictionary(grouping: shows.filter(isPresent), by: \.categoryName)
             .sorted { MediaCategory.inOrder($0.key, $1.key) }
             .map { ($0.key, sorted($0.value, by: .title)) }
     }
@@ -69,52 +71,50 @@ struct CategoryView: View {
     @AppStorage("categoryOrder") private var order = CategoryRules.Order.title
 
     var body: some View {
-        let all = shows.filter { $0.categoryName == category && $0.isPresent }
+        let all = shows.filter { $0.categoryName == category && library.card(for: $0).isPresent }
         let genres = Set(all.flatMap(CategoryRules.genres)).sorted()
         let shown = CategoryRules.sorted(CategoryRules.matching(all, search: search, genre: genre), by: order)
 
-        List {
-            HStack(spacing: 12) {
-                TextField("Search", text: $search, prompt: Text("Search \(category)"))
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 280)
-                    .help("Search titles, years, cast and directors")
-                if !genres.isEmpty {
-                    Picker("Genre", selection: $genre) {
-                        Text("All Genres").tag(String?.none)
-                        ForEach(genres, id: \.self) { Text($0).tag(Optional($0)) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(spacing: 12) {
+                    TextField("Search", text: $search, prompt: Text("Search \(category)"))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 280)
+                        .help("Search titles, years, cast and directors")
+                    if !genres.isEmpty {
+                        Picker("Genre", selection: $genre) {
+                            Text("All Genres").tag(String?.none)
+                            ForEach(genres, id: \.self) { Text($0).tag(Optional($0)) }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        .help("Show one genre")
+                    }
+                    Picker("Order", selection: $order) {
+                        ForEach(CategoryRules.Order.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .labelsHidden()
                     .fixedSize()
-                    .help("Show one genre")
+                    .help("Choose the order")
+                    Spacer(minLength: 0)
+                    Text(shown.count == all.count ? "\(all.count)" : "\(shown.count) of \(all.count)")
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
-                Picker("Order", selection: $order) {
-                    ForEach(CategoryRules.Order.allCases) { Text($0.rawValue).tag($0) }
+
+                if shown.isEmpty && !all.isEmpty {
+                    ContentUnavailableView("Nothing matches", systemImage: "magnifyingglass",
+                                           description: Text("Try a different search or genre."))
+                } else {
+                    ShowGrid(shows: shown, path: $path)
                 }
-                .labelsHidden()
-                .fixedSize()
-                .help("Choose the order")
-                Spacer(minLength: 0)
-                Text(shown.count == all.count ? "\(all.count)" : "\(shown.count) of \(all.count)")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
+                MiniPlayerSpace()
             }
             .padding(.horizontal, HomeView.margin)
-            .homeRow()
-
-            if shown.isEmpty && !all.isEmpty {
-                ContentUnavailableView("Nothing matches", systemImage: "magnifyingglass",
-                                       description: Text("Try a different search or genre."))
-                    .homeRow()
-            } else {
-                ShowGrid(shows: shown, path: $path)
-                    .padding(.horizontal, HomeView.margin)
-                    .homeRow()
-            }
-            MiniPlayerSpace()
+            .padding(.vertical, 14)
         }
-        .listStyle(.plain)
         .overlay {
             if all.isEmpty {
                 ContentUnavailableView("Nothing in \(category) right now", systemImage: "film.stack",
@@ -126,7 +126,8 @@ struct CategoryView: View {
     }
 }
 
-/// Poster cards in a grid.
+/// Poster cards in a grid, made as they scroll into view. Only for use
+/// straight inside a ScrollView.
 struct ShowGrid: View {
     let shows: [Show]
     @Binding var path: [LibraryRoute]
@@ -136,6 +137,58 @@ struct ShowGrid: View {
                   alignment: .leading, spacing: 22) {
             ForEach(shows) { ShowCardButton(show: $0, path: $path) }
         }
+    }
+}
+
+/// The same grid for a List (Home, when there's only one category): each line
+/// of cards is its own row.
+struct ShowGridRows: View {
+    let shows: [Show]
+    /// How many cards fit across (measuresPosterColumns); 0 until that's known.
+    let columns: Int
+    @Binding var path: [LibraryRoute]
+
+    private nonisolated static let spacing: CGFloat = 18
+    private nonisolated static let cardWidth: ClosedRange<CGFloat> = 150...190
+
+    var body: some View {
+        if columns > 0 {
+            ForEach(Self.lines(of: shows.count, columns: columns), id: \.lowerBound) { line in
+                HStack(alignment: .top, spacing: Self.spacing) {
+                    ForEach(shows[line]) { show in
+                        ShowCardButton(show: show, path: $path)
+                            .frame(maxWidth: Self.cardWidth.upperBound)
+                    }
+                    // Keeps the last line's cards as wide as the others.
+                    ForEach(line.count..<max(columns, line.count), id: \.self) { _ in
+                        Color.clear.frame(maxWidth: Self.cardWidth.upperBound).frame(height: 0)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, HomeView.margin)
+                .homeRow(spacing: 11)
+            }
+        }
+    }
+
+    /// How many cards fit across a list this wide.
+    nonisolated static func columns(width: CGFloat) -> Int {
+        guard width > 0 else { return 0 }
+        return max(1, Int((width - 2 * HomeView.margin + spacing) / (cardWidth.lowerBound + spacing)))
+    }
+
+    /// Which shows are on each line.
+    nonisolated static func lines(of count: Int, columns: Int) -> [Range<Int>] {
+        guard columns > 0 else { return [] }
+        return stride(from: 0, to: count, by: columns).map { $0..<min($0 + columns, count) }
+    }
+}
+
+extension View {
+    /// Keeps `columns` at how many poster cards fit across this list.
+    func measuresPosterColumns(_ columns: Binding<Int>) -> some View {
+        onGeometryChange(for: Int.self) { ShowGridRows.columns(width: $0.size.width) } action: { columns.wrappedValue = $0 }
     }
 }
 

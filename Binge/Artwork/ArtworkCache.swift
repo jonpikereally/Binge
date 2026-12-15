@@ -81,6 +81,12 @@ struct ArtworkCache: Sendable {
     }
 }
 
+/// A finished picture on its way to the main actor. Safe to hand over:
+/// a CGImage never changes once it's made.
+struct DecodedImage: @unchecked Sendable {
+    let cgImage: CGImage
+}
+
 /// JPEG encoding and resizing, off the main thread.
 enum ImageData {
     /// A JPEG of the image.
@@ -104,6 +110,20 @@ enum ImageData {
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
         return jpeg(image)
+    }
+
+    /// The picture unpacked and ready to draw, no bigger than `maxPixels`.
+    /// (An image made straight from JPEG data is only unpacked when it's first
+    /// drawn, on the main thread, which makes scrolling stutter.)
+    static func decoded(_ data: Data, maxPixels: Int = 750) -> DecodedImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixels,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map(DecodedImage.init)
     }
 
     /// Width and height in pixels, for tests.

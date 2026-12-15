@@ -95,6 +95,41 @@ final class Library {
         !episode.isMissing && status(of: episode.folderPath).isReachable
     }
 
+    // MARK: - Poster cards
+
+    /// Goes up when the cards have something new to say, so they're drawn again.
+    private var cardsVersion = 0
+    @ObservationIgnored private var cards: [PersistentIdentifier: ShowCardInfo]?
+
+    /// What a show's poster card says, worked out once and kept until the
+    /// library or your progress changes.
+    func card(for show: Show) -> ShowCardInfo {
+        _ = cardsVersion   // so the view asking is drawn again when it changes
+        let id = show.persistentModelID
+        if let info = cards?[id] { return info }
+        // The first one asked for: do them all. Later, just the one that changed.
+        if cards == nil { cards = ShowCardInfo.all(in: context) }
+        if let info = cards?[id] { return info }
+        let info = ShowCardInfo(show: show)
+        cards?[id] = info
+        return info
+    }
+
+    /// Whether any of the show's files can be played.
+    func isPlayable(_ card: ShowCardInfo) -> Bool {
+        card.folderPaths.contains { status(of: $0).isReachable }
+    }
+
+    /// Call after changing episodes: forgets what these shows' cards say, or every show's.
+    func cardsChanged(for shows: [Show]? = nil) {
+        if let shows {
+            for show in shows { cards?[show.persistentModelID] = nil }
+        } else {
+            cards = nil
+        }
+        cardsVersion += 1
+    }
+
     /// Binge.json files that can't be used, or only in part, and why (BG-207).
     var seriesFileProblems: [SeriesFileProblem] {
         seriesFiles.all.compactMap { file in
@@ -579,6 +614,7 @@ final class Library {
 
     private func save() {
         guard context.hasChanges else { return }
+        defer { cardsChanged() }
         do {
             try context.save()
         } catch {

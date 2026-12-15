@@ -176,6 +176,7 @@ final class Profiles {
     /// Makes a change and saves it, or undoes it and reports BG-302.
     @discardableResult
     private func change(_ what: String, _ work: () throws -> Void) -> Bool {
+        defer { library.cardsChanged() }
         do {
             // Anything waiting to be saved goes first, so undoing this
             // change can't undo that too.

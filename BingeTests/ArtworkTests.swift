@@ -18,7 +18,7 @@ final class FakeFrames: FrameGrabbing {
     private(set) var grabs: [(url: URL, position: Float)] = []
     var picture: Data? = testJPEG(width: 64, height: 36, gray: 0.2)
 
-    func grab(_ url: URL, at position: Float) async -> Data? {
+    func grab(_ url: URL, at position: Float, isWanted: () -> Bool) async -> Data? {
         grabs.append((url, position))
         await Task.yield()   // like a real grab, finish later
         return picture
@@ -60,9 +60,11 @@ final class ArtworkTests {
     }
 
     private func makeArtwork(key: String?, _ stub: TMDBStub, secrets: MemorySecretStore? = nil) -> Artwork {
-        Artwork(library: library, errors: errors, cache: ArtworkCache(root: cacheRoot),
-                secrets: secrets ?? MemorySecretStore(key), frames: frames,
-                session: stub.session, endpoints: stub.endpoints)
+        let artwork = Artwork(library: library, errors: errors, cache: ArtworkCache(root: cacheRoot),
+                              secrets: secrets ?? MemorySecretStore(key), frames: frames,
+                              session: stub.session, endpoints: stub.endpoints)
+        artwork.settleDelay = .zero
+        return artwork
     }
 
     /// TMDB knowing two Doctor Whos; the 2005 one has a poster and a still
@@ -159,6 +161,34 @@ final class ArtworkTests {
         let both = await [first, second]
         #expect(both.allSatisfy { $0?.source == .frame })
         #expect(frames.grabs.count == 1)
+    }
+
+    @Test func aCardThatScrollsPastIsntGrabbed() async throws {
+        let show = makeShow()
+        let artwork = makeArtwork(key: nil, doctorWhoTMDB())
+        artwork.settleDelay = .milliseconds(200)
+        let passing = Task { await artwork.poster(for: show) }
+        try await Task.sleep(for: .milliseconds(50))
+        passing.cancel()   // what SwiftUI does when the card goes
+        #expect(await passing.value == nil)
+        #expect(frames.grabs.isEmpty)
+
+        #expect(await artwork.poster(for: show)?.source == .frame, "Back in view: grabbed now")
+        #expect(frames.grabs.count == 1)
+        #expect(artwork.rememberedPoster(for: show)?.source == .frame)
+    }
+
+    @Test func aFileWithNoFrameIsLeftAloneForAWhile() async throws {
+        let show = makeShow()
+        let artwork = makeArtwork(key: nil, doctorWhoTMDB())
+        artwork.retryDelay = .milliseconds(300)
+        frames.picture = nil
+        #expect(await artwork.poster(for: show) == nil)
+        #expect(await artwork.poster(for: show) == nil)
+        #expect(frames.grabs.count == 1)
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(await artwork.poster(for: show) == nil)
+        #expect(frames.grabs.count == 2)
     }
 
     @Test func nothingToShowWhenTheFileIsGone() async {

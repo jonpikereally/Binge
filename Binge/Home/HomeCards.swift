@@ -143,15 +143,15 @@ struct ShowCard: View {
     let show: Show
 
     var body: some View {
-        let episodes = show.presentEpisodes
-        let (watched, total) = show.watchedCounts
-        let playable = episodes.contains { library.isPlayable($0) }
+        let card = library.card(for: show)
+        let (watched, total) = (card.watched, card.total)
+        let playable = library.isPlayable(card)
 
         VStack(alignment: .leading, spacing: 6) {
             ShowPoster(show: show)
                 .aspectRatio(2 / 3, contentMode: .fit)
                 .overlay(alignment: .topTrailing) {
-                    if !playable, let folderPath = episodes.first?.folderPath {
+                    if !playable, let folderPath = card.folderPaths.first {
                         UnavailableBadge(code: library.status(of: folderPath).errorCode ?? .folderOffline)
                             .padding(6)
                     } else if watched > 0 && watched == total {
@@ -167,7 +167,7 @@ struct ShowCard: View {
             Text(show.isMovie ? show.title : show.displayTitle)
                 .font(.headline)
                 .lineLimit(1)
-            Text(show.countsText)
+            Text(card.countsText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -189,6 +189,6 @@ struct ShowCard: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(show.displayTitle)
-        .accessibilityValue(watched > 0 ? "\(show.countsText), \(watched) watched" : show.countsText)
+        .accessibilityValue(watched > 0 ? "\(card.countsText), \(watched) watched" : card.countsText)
     }
 }

@@ -94,7 +94,7 @@ final class WatchProgress {
             episode.watchedAt = .now
         }
         episode.lastPlayedAt = .now
-        save()
+        save([episode])
     }
 
     // MARK: - Marking
@@ -112,14 +112,14 @@ final class WatchProgress {
             }
             episode.positionMs = 0
         }
-        save()
+        save(episodes)
     }
 
     /// Remove from Continue Watching: forgets your place in this episode, so it
     /// starts from the beginning next time. Whether it's watched doesn't change.
     func removeFromContinueWatching(_ episode: Episode) {
         episode.positionMs = 0
-        save()
+        save([episode])
     }
 
     // MARK: - Tracks
@@ -177,9 +177,13 @@ final class WatchProgress {
         return nil
     }
 
-    private func save() {
+    /// Saves, and has the cards of the changed episodes' shows drawn again.
+    private func save(_ changed: [Episode] = []) {
         let context = library.context
         guard context.hasChanges else { return }
+        if !changed.isEmpty {
+            library.cardsChanged(for: changed.compactMap(\.show))
+        }
         do {
             try context.save()
             saveFailureReported = false

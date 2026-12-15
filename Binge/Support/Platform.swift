@@ -16,6 +16,17 @@ import UIKit
 typealias PlatformImage = UIImage
 #endif
 
+extension PlatformImage {
+    /// The picture at its own size in pixels.
+    static func make(_ decoded: DecodedImage) -> PlatformImage {
+        #if os(macOS)
+        NSImage(cgImage: decoded.cgImage, size: .zero)
+        #else
+        UIImage(cgImage: decoded.cgImage)
+        #endif
+    }
+}
+
 extension Image {
     init(platformImage image: PlatformImage) {
         #if os(macOS)

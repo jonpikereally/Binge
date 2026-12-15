@@ -120,7 +120,10 @@ final class Show {
     /// How many episodes are watched, of how many. For a movie: its parts,
     /// counting two copies of one as the same, and leaving out extras.
     var watchedCounts: (watched: Int, total: Int) {
-        let present = episodes.filter { !$0.isMissing && $0.season != nil }
+        Self.watchedCounts(of: episodes.filter { !$0.isMissing && $0.season != nil }, isMovie: isMovie)
+    }
+
+    static func watchedCounts(of present: [Episode], isMovie: Bool) -> (watched: Int, total: Int) {
         guard isMovie else { return (present.filter(\.isWatched).count, present.count) }
         let parts = Dictionary(grouping: present.filter { $0.season != 0 }) { $0.number ?? 1 }
         return (parts.values.filter { $0.contains(where: \.isWatched) }.count, parts.count)
@@ -128,9 +131,10 @@ final class Show {
 
     /// "2 seasons · 22 episodes" for the present episodes (specials aren't a season).
     /// A movie's year and genres instead: "1999 · Comedy".
-    var countsText: String {
+    var countsText: String { countsText(present: presentEpisodes) }
+
+    func countsText(present: [Episode]) -> String {
         if isMovie { return [year.map(String.init), genres].compactMap { $0 }.joined(separator: " · ") }
-        let present = presentEpisodes
         let seasons = Set(present.compactMap(\.season).filter { $0 > 0 }).count
         return "\(seasons) \(seasons == 1 ? "season" : "seasons") · \(present.count) \(present.count == 1 ? "episode" : "episodes")"
     }

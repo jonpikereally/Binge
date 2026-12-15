@@ -27,9 +27,11 @@ struct ShowPoster: View {
     @State private var loaded: ArtworkImage?
 
     var body: some View {
-        ArtworkPlaceholder(title: show.title, seed: show.key, titleFont: titleFont)
+        // Remembered pictures show at once, so scrolling back doesn't flash the placeholder.
+        let picture = loaded ?? artwork.rememberedPoster(for: show)
+        ArtworkPlaceholder(title: show.title, seed: show.key, titleFont: titleFont, showsTitle: picture == nil)
             .overlay {
-                if let loaded {
+                if let loaded = picture {
                     ArtworkPicture(image: loaded.image)
                         .overlay(alignment: .bottom) {
                             if loaded.source == .frame { FrameTitle(title: show.title, font: titleFont) }
@@ -53,10 +55,11 @@ struct EpisodeStill: View {
     @State private var loaded: ArtworkImage?
 
     var body: some View {
+        let picture = loaded ?? artwork.rememberedStill(for: episode)
         ArtworkPlaceholder(title: episode.show?.title ?? "Unsorted",
-                           seed: episode.show?.key ?? episode.folderPath, titleFont: titleFont)
+                           seed: episode.show?.key ?? episode.folderPath, titleFont: titleFont, showsTitle: picture == nil)
             .overlay {
-                if let loaded {
+                if let loaded = picture {
                     ArtworkPicture(image: loaded.image)
                         .transition(.opacity)
                 }
@@ -120,6 +123,8 @@ struct ArtworkPlaceholder: View {
     /// Used to pick the colour; the show's key, so each show keeps its colour.
     let seed: String
     var titleFont: Font = .title3
+    /// False under a picture: text that shrinks to fit is slow to lay out.
+    var showsTitle = true
 
     var body: some View {
         let hue = Self.hue(for: seed)
@@ -129,14 +134,16 @@ struct ArtworkPlaceholder: View {
             startPoint: .topLeading, endPoint: .bottomTrailing
         )
         .overlay {
-            Text(title)
-                .font(titleFont.weight(.bold))
-                .foregroundStyle(.white.opacity(0.92))
-                .multilineTextAlignment(.center)
-                .lineLimit(3)
-                .minimumScaleFactor(0.6)
-                .padding(12)
-                .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+            if showsTitle {
+                Text(title)
+                    .font(titleFont.weight(.bold))
+                    .foregroundStyle(.white.opacity(0.92))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.6)
+                    .padding(12)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+            }
         }
     }
 

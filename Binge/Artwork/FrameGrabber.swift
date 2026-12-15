@@ -21,7 +21,9 @@ import MobileVLCKit
 @MainActor
 protocol FrameGrabbing: AnyObject {
     /// A JPEG of the frame `position` (0…1) of the way through, or nil.
-    func grab(_ url: URL, at position: Float) async -> Data?
+    /// `isWanted` is asked when its turn comes: false (the card has scrolled
+    /// away) skips it.
+    func grab(_ url: URL, at position: Float, isWanted: () -> Bool) async -> Data?
 }
 
 @MainActor
@@ -36,9 +38,10 @@ final class FrameGrabber: NSObject, FrameGrabbing {
     private var waiting: [CheckedContinuation<Void, Never>] = []
     private var current: (thumbnailer: VLCMediaThumbnailer, done: CheckedContinuation<Data?, Never>)?
 
-    func grab(_ url: URL, at position: Float) async -> Data? {
+    func grab(_ url: URL, at position: Float, isWanted: () -> Bool = { true }) async -> Data? {
         await takeTurn()
         defer { endTurn() }
+        guard isWanted() else { return nil }
 
         // A stat on a NAS can hang for a while, so not on the main thread.
         let path = url.path(percentEncoded: false)

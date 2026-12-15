@@ -39,6 +39,30 @@ struct ArtworkImage {
     let source: ArtworkCache.Source
 }
 
+/// Pictures already shown this session. Holds about 200 MB; past that the
+/// system drops some, and they come back from the saved copies on disk.
+@MainActor
+private struct ArtworkMemory {
+    private final class Entry {
+        let image: ArtworkImage
+        init(_ image: ArtworkImage) { self.image = image }
+    }
+    private let cache = NSCache<NSString, Entry>()
+
+    init() { cache.totalCostLimit = 200_000_000 }
+
+    subscript(slot: String) -> ArtworkImage? {
+        get { cache.object(forKey: slot as NSString)?.image }
+        nonmutating set {
+            guard let newValue else { return cache.removeObject(forKey: slot as NSString) }
+            let size = newValue.image.size
+            cache.setObject(Entry(newValue), forKey: slot as NSString, cost: Int(size.width * size.height * 4))
+        }
+    }
+
+    func removeAll() { cache.removeAllObjects() }
+}
+
 @MainActor
 @Observable
 final class Artwork {
@@ -74,8 +98,16 @@ final class Artwork {
     @ObservationIgnored private var keyRead: Task<Result<String?, Error>, Never>?
     @ObservationIgnored private var tmdbPausedUntil: ContinuousClock.Instant?
 
-    @ObservationIgnored private var memory: [String: ArtworkImage] = [:]
-    @ObservationIgnored private var loading: [String: Task<ArtworkImage?, Never>] = [:]
+    @ObservationIgnored private let memory = ArtworkMemory()
+    @ObservationIgnored private var loading: [String: Task<LoadResult, Never>] = [:]
+    /// Who's waiting for each picture, so one nobody can see any more isn't grabbed.
+    @ObservationIgnored private var wanted: [String: Set<UUID>] = [:]
+    /// Files no frame could be grabbed from, and when. They're left alone for
+    /// `retryDelay`, so a bad file isn't tried each time it scrolls into view.
+    @ObservationIgnored private var frameFailures: [String: ContinuousClock.Instant] = [:]
+    /// How long a card has to stay on screen before a frame is grabbed for
+    /// it, so flying past doesn't start VLC for everything on the way.
+    @ObservationIgnored var settleDelay: Duration = .milliseconds(250)
     @ObservationIgnored private var searches: [String: Task<TMDBShow?, Error>] = [:]
     @ObservationIgnored private var seasons: [String: Task<[Int: String], Error>] = [:]
 
@@ -103,28 +135,53 @@ final class Artwork {
             return try await client.image(path, size: "w500")
         }, frame: {
             // The first episode you can play, a third of the way in.
+            if let file = self.library.card(for: show).posterFile, self.library.status(of: file.folderPath).isReachable {
+                return (URL(fileURLWithPath: file.path), 0.33)
+            }
             let episodes = show.presentEpisodes.filter { self.library.isPlayable($0) }
-            guard let first = episodes.first(where: { ($0.season ?? 0) > 0 }) ?? episodes.first else { return nil }
-            return await self.frames.grab(first.url, at: 0.33)
+            let first = episodes.first { ($0.season ?? 0) > 0 } ?? episodes.first
+            return first.map { ($0.url, 0.33) }
         })
     }
+
+    /// The poster if it's already in memory, without waiting.
+    func rememberedPoster(for show: Show) -> ArtworkImage? {
+        if let path = show.posterPath, let own = memory[Self.slot(.poster, path)] { return own }
+        return memory[Self.slot(.poster, show.key)]
+    }
+
+    /// The still if it's already in memory, without waiting.
+    func rememberedStill(for episode: Episode) -> ArtworkImage? {
+        memory[Self.slot(.still, episode.fingerprint ?? episode.path)]
+    }
+
+    private static func slot(_ kind: ArtworkCache.Kind, _ id: String) -> String { "\(kind.rawValue)|\(id)" }
 
     /// The picture the show's binge.json names, or the copy saved from it
     /// while its folder isn't connected.
     private func seriesFilePoster(for show: Show) async -> ArtworkImage? {
         guard let path = show.posterPath else { return nil }
         let id = path
-        guard show.presentEpisodes.contains(where: { library.isPlayable($0) }) else {
-            return await read(.poster, id: id, source: .seriesFile)
+        let slot = Self.slot(.poster, id)
+        guard library.isPlayable(library.card(for: show)) else {
+            if let hit = memory[slot] { return hit }
+            let saved = await read(.poster, id: id, source: .seriesFile)
+            memory[slot] = saved
+            return saved
         }
         let maxPixels = 750
         let data = await Task.detached { () -> Data? in
             guard let original = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
             return ImageData.downscaled(original, maxPixels: maxPixels)
         }.value
-        guard let data, let image = PlatformImage(data: data) else { return nil }
+        guard let data, let image = await Self.decode(data) else {
+            memory[slot] = nil
+            return nil
+        }
         await write(data, .poster, id: id, source: .seriesFile)
-        return ArtworkImage(image: image, source: .seriesFile)
+        let result = ArtworkImage(image: image, source: .seriesFile)
+        memory[slot] = result
+        return result
     }
 
     /// The episode's still, or nil when there's nothing to show yet.
@@ -144,8 +201,7 @@ final class Artwork {
             tmdb = nil   // Unsorted: TMDB can't know what it is. Movies have no stills.
         }
         return await load(.still, id: id, tmdb: tmdb, frame: {
-            guard self.library.isPlayable(episode) else { return nil }
-            return await self.frames.grab(episode.url, at: 0.2)
+            self.library.isPlayable(episode) ? (episode.url, 0.2) : nil
         })
     }
 
@@ -208,6 +264,7 @@ final class Artwork {
         }
         try? library.context.save()
         memory.removeAll()
+        frameFailures.removeAll()
         seasons.removeAll()
         searches.removeAll()
         tmdbPausedUntil = nil
@@ -225,36 +282,68 @@ final class Artwork {
     // MARK: - Loading one picture
 
     private typealias TMDBStep = @MainActor (TMDBClient) async throws -> Data?
-    private typealias FrameStep = @MainActor () async -> Data?
+    /// The file to grab a frame from and how far in, or nil if there's none to play.
+    private typealias FrameStep = @MainActor () -> (url: URL, position: Float)?
+
+    private enum LoadResult {
+        case done(ArtworkImage?)
+        /// Everyone who wanted it had scrolled past before its frame was grabbed.
+        case skipped
+    }
 
     private func load(_ kind: ArtworkCache.Kind, id: String, tmdb: TMDBStep?, frame: @escaping FrameStep) async -> ArtworkImage? {
-        let slot = "\(kind.rawValue)|\(id)"
+        let slot = Self.slot(kind, id)
         let client = tmdb == nil ? nil : await usableClient()
         // A remembered frame is fine unless TMDB could do better now.
         if let hit = memory[slot], hit.source == .tmdb || client == nil { return hit }
-        if let running = loading[slot] { return await running.value }
 
-        var tmdbNow: (@MainActor () async throws -> Data?)?
-        if let tmdb, let client { tmdbNow = { try await tmdb(client) } }
-        let task = Task { await self.fetch(kind, id: id, tmdb: tmdbNow, frame: frame) }
-        loading[slot] = task
-        let result = await task.value
-        loading[slot] = nil
-        if let result { memory[slot] = result }
-        return result
+        let waiter = UUID()
+        wanted[slot, default: []].insert(waiter)
+        defer { stopWanting(slot, waiter) }
+        while true {
+            let task = loading[slot] ?? startLoading(kind, id: id, slot: slot, client: client, tmdb: tmdb, frame: frame)
+            let result = await withTaskCancellationHandler {
+                await task.value
+            } onCancel: {
+                Task { @MainActor in self.stopWanting(slot, waiter) }
+            }
+            if case .done(let image) = result { return image }
+            // Skipped just as this card came back into view: ask again.
+            if Task.isCancelled { return nil }
+        }
     }
 
-    private func fetch(_ kind: ArtworkCache.Kind, id: String,
-                       tmdb: (@MainActor () async throws -> Data?)?, frame: FrameStep) async -> ArtworkImage? {
-        if let saved = await read(kind, id: id, source: .tmdb) { return saved }
+    private func stopWanting(_ slot: String, _ waiter: UUID) {
+        wanted[slot]?.remove(waiter)
+        if wanted[slot]?.isEmpty == true { wanted[slot] = nil }
+    }
+
+    /// Starts the one load everyone asking for this picture shares.
+    private func startLoading(_ kind: ArtworkCache.Kind, id: String, slot: String, client: TMDBClient?,
+                              tmdb: TMDBStep?, frame: @escaping FrameStep) -> Task<LoadResult, Never> {
+        var tmdbNow: (@MainActor () async throws -> Data?)?
+        if let tmdb, let client { tmdbNow = { try await tmdb(client) } }
+        let task = Task {
+            let result = await self.fetch(kind, id: id, slot: slot, tmdb: tmdbNow, frame: frame)
+            self.loading[slot] = nil
+            if case .done(let image?) = result { self.memory[slot] = image }
+            return result
+        }
+        loading[slot] = task
+        return task
+    }
+
+    private func fetch(_ kind: ArtworkCache.Kind, id: String, slot: String,
+                       tmdb: (@MainActor () async throws -> Data?)?, frame: FrameStep) async -> LoadResult {
+        if let saved = await read(kind, id: id, source: .tmdb) { return .done(saved) }
 
         if let tmdb {
             do {
                 let data = try await tmdb()
                 tmdbWorked()
-                if let data, let image = PlatformImage(data: data) {
+                if let data, let image = await Self.decode(data) {
                     await write(data, kind, id: id, source: .tmdb)
-                    return ArtworkImage(image: image, source: .tmdb)
+                    return .done(ArtworkImage(image: image, source: .tmdb))
                 }
             } catch let error as TMDBError {
                 tmdbFailed(error)
@@ -263,19 +352,33 @@ final class Artwork {
             }
         }
 
-        if let saved = await read(kind, id: id, source: .frame) { return saved }
-        if let data = await frame(), let image = PlatformImage(data: data) {
+        if let saved = await read(kind, id: id, source: .frame) { return .done(saved) }
+        if let failed = frameFailures[slot], ContinuousClock.now - failed < retryDelay { return .done(nil) }
+        try? await Task.sleep(for: settleDelay)
+        guard wanted[slot] != nil else { return .skipped }
+        guard let (url, position) = frame() else { return .done(nil) }
+        let data = await frames.grab(url, at: position, isWanted: { self.wanted[slot] != nil })
+        if let data, let image = await Self.decode(data) {
             await write(data, kind, id: id, source: .frame)
-            return ArtworkImage(image: image, source: .frame)
+            frameFailures[slot] = nil
+            return .done(ArtworkImage(image: image, source: .frame))
         }
-        return nil
+        guard wanted[slot] != nil else { return .skipped }
+        frameFailures[slot] = .now
+        return .done(nil)
+    }
+
+    /// Unpacks a picture off the main thread.
+    private static func decode(_ data: Data) async -> PlatformImage? {
+        await Task.detached { ImageData.decoded(data) }.value.map(PlatformImage.make)
     }
 
     private func read(_ kind: ArtworkCache.Kind, id: String, source: ArtworkCache.Source) async -> ArtworkImage? {
         let cache = cache
-        guard let data = await Task.detached(operation: { cache.read(kind, id: id, source: source) }).value,
-              let image = PlatformImage(data: data) else { return nil }
-        return ArtworkImage(image: image, source: source)
+        let decoded = await Task.detached {
+            cache.read(kind, id: id, source: source).flatMap { ImageData.decoded($0) }
+        }.value
+        return decoded.map { ArtworkImage(image: .make($0), source: source) }
     }
 
     private func write(_ data: Data, _ kind: ArtworkCache.Kind, id: String, source: ArtworkCache.Source) async {
